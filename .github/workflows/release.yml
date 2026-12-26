@@ -16,11 +16,13 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v4
 
-      - name: Empaquetar addon
+      - name: Empaquetar addons
         run: |
           mkdir -p dist
-          cd CaprimedinaUI
-          zip -r "../dist/CaprimedinaUI-${GITHUB_REF_NAME:-dev}.zip" .
+          (cd CaprimedinaUI && zip -r "../dist/CaprimedinaUI-${GITHUB_REF_NAME:-dev}.zip" .)
+          if [ -d "CaprimedinaUI_Data" ]; then
+            (cd CaprimedinaUI_Data && zip -r "../dist/CaprimedinaUI_Data-${GITHUB_REF_NAME:-dev}.zip" . -x "__pycache__/*" "*.pyc")
+          fi
 
       - name: Subir artefacto
         uses: actions/upload-artifact@v4

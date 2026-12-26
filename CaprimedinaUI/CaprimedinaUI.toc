@@ -4,22 +4,71 @@
 ## Notes: Interfaz tactil de Caprimedina para jugar World of Warcraft 3.3.5a en Android con Winlator.
 ## Notes-esES: Interfaz tactil de Caprimedina para jugar World of Warcraft 3.3.5a en Android con Winlator.
 ## Author: Caprimedina
-## Version: 5.1.0
+## Version: 5.8.2
 ## SavedVariables: CaprimedinaUIDB
 ## SavedVariablesPerCharacter: SmartClickDB
 ## X-Category: Interface Enhancements
 ## IconTexture: Interface\AddOns\CaprimedinaUI\texturas\mira
 
 core.lua
+modulos\layout.lua
 config\config.lua
 ui.lua
 modulos\barra.lua
 modulos\bag.lua
+modulos\banco.lua
+modulos\menu_config.lua
+modulos\recetas\00_base.lua
+modulos\recetas\profesiones\alquimia.lua
+modulos\recetas\profesiones\auxilios.lua
+modulos\recetas\profesiones\cocina.lua
+modulos\recetas\profesiones\desuello.lua
+modulos\recetas\profesiones\encantamiento.lua
+modulos\recetas\profesiones\forja_runas.lua
+modulos\recetas\profesiones\fundicion.lua
+modulos\recetas\profesiones\herboristeria.lua
+modulos\recetas\profesiones\herreria.lua
+modulos\recetas\profesiones\ingenieria.lua
+modulos\recetas\profesiones\inscripcion.lua
+modulos\recetas\profesiones\joyeria.lua
+modulos\recetas\profesiones\peleteria.lua
+modulos\recetas\profesiones\pesca.lua
+modulos\recetas\profesiones\sastreria.lua
+modulos\recetas\profesiones\venenos.lua
+modulos\recetas\01_nucleo.lua
+modulos\recetas\02_scroll.lua
+modulos\recetas\03_widgets.lua
+modulos\recetas\04_hoguera.lua
+modulos\recetas\05_marco.lua
+modulos\recetas\06_menus.lua
+modulos\recetas\07_filas.lua
+modulos\recetas\08_cast.lua
+modulos\recetas\09_encantar.lua
+modulos\recetas\10_probador.lua
+modulos\recetas\11_rail.lua
+modulos\recetas\12_lista.lua
+modulos\recetas\13_detalle.lua
+modulos\recetas\14_actualizar.lua
+modulos\recetas\15_hechizos.lua
+modulos\recetas\16_blizzard.lua
+modulos\recetas\17_animaciones.lua
+modulos\recetas\18_craft.lua
+modulos\recetas\19_eventos.lua
+modulos\recetas\20_exports.lua
+modulos\dialogo.lua
+modulos\vendedor.lua
+modulos\correo.lua
+modulos\subasta.lua
 modulos\SmartClick.lua
-modulos\vida.lua
+modulos\recolectar.lua
 modulos\teclado.lua
 modulos\chat.lua
 modulos\ventanas.lua
 modulos\escala.lua
+modulos\feedback.lua
 botones\botones.lua
 botones\dpad.lua
+botones\selector_barra.lua
+modulos\winlator_bridge.lua
+modulos\tutorial.lua
+modulos\capas.lua

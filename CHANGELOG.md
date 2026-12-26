@@ -4,6 +4,40 @@ Todos los cambios importantes de CaprimedinaUI. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [5.8.2] - 2026-12-25
+
+Gran actualización de ecosistema táctil: nuevas ventanas personalizadas de
+profesiones, comerciante, subasta, correo y diálogos, panel `/capri` rediseñado,
+asistente de bienvenida de 10 pasos, mapa de recolección, botones compactos de
+movimiento y **Puente Winlator RGB v2**.
+
+### Añadido
+
+- **Panel de control `/capri`** (`modulos/menu_config.lua`): organización clara por *Módulos principales*, *Ventanas personalizadas*, *Ventanas grandes y apariencia* y *Herramientas y accesos directos*.
+- **Tutorial interactivo de bienvenida** (`modulos/tutorial.lua`): asistente paso a paso para elegir entre la interfaz táctil completa o la interfaz clásica de Blizzard.
+- **Ventana de Recetas y Oficios** (`modulos/recetas/`): interfaz unificada y táctil para todas las profesiones (Alquimia, Primeros Auxilios, Cocina con hoguera y cola animada, Desuello, Encantamiento integrado con Vestuario, Forja de runas, Fundición, Herboristería, Herrería, Ingeniería, Inscripción, Joyería, Peletería, Pesca, Sastrería y Venenos).
+- **Comerciante táctil** (`modulos/vendedor.lua`): pestañas *Comprar / Recomprar / Vender*, buscador, filtro de *Usables* y botón *Vender basura*.
+- **Casa de Subastas** (`modulos/subasta.lua`): búsqueda con filtros, compra/puja rápida y pestaña de venta con comparador de precios por unidad.
+- **Correo y Diálogos** (`modulos/correo.lua`, `modulos/dialogo.lua`): buzón rápido y lectura ampliada de misiones.
+- **Mapa de recolección** (`modulos/recolectar.lua` + addon opcional `CaprimedinaUI_Data`): marcadores filtrables de menas, plantas y peces en mapa del mundo y minimapa.
+- **Selector desplegable de 6 barras** (`botones/selector_barra.lua`) y **disposición alternativa** curva/recta.
+- **Botones compactos de movimiento** (`Andar`, `Auto-correr`, `Sentar`) con texturas propias (`mov_caminar.tga`, `mov_correr.tga`, `mov_sentar.tga`), escala independiente (por defecto `1.20`) y forma en **L** u **horizontal**.
+- **Puente RGB v2 con Winlator** (`modulos/winlator_bridge.lua`): protocolo de `14` celdas (compatible hacia atrás) para sincronizar joystick, salto y acciones con Winlator 11.3; auto-enlaza `INSERT` a `TOGGLEAUTORUN` para auto-correr.
+- **Feedback táctil** (`modulos/feedback.lua`): alertas de procs, vida baja, porcentajes en marcos y botón rápido de ítem de misión.
+
+### Cambiado
+
+- **Mochila y Banco** (`modulos/bag.lua`, `modulos/banco.lua`): ventanas de ajuste ampliadas a escala `1.25` para mayor comodidad táctil.
+- **Galería y documentación**: nuevas capturas reales de la versión 5.8.2 en `docs/capturas/` y nuevo `README.md` con banner SVG actualizado.
+
+### Corregido
+
+- Se ocultó el contador de oro nativo duplicado de Blizzard en la mochila (`core.lua`).
+- Se corrigió el botón de cambio de disposición (*Triángulo/Recto*) para que funcione de forma independiente en los botones de acción y en los de movimiento.
+- Se conservan intactas las etiquetas y releases anteriores (`v5.0.0`, `v5.1.0`).
+
+---
+
 ## [5.1.0] - 2026-11-27
 
 **Mochila y banco mejorados:** las dos ventanas pasan a tener diseño de bolsa
@@ -29,6 +63,8 @@ grande de cuero, con solapa, asa, costuras y remaches.
 
 - `herramientas/generar_texturas_bolsa.py`: genera de forma reproducible las texturas TGA de la bolsa (cuero, bordes, asa, hebilla, remaches, puntadas y degradados) y las vistas previas del banco (`--vista-previa`) y de la mochila (`--mochila`).
 - `herramientas/probar_piel_banco.py`: prueba de humo que carga `bag.lua` con un stub del API y comprueba el banco y la mochila en varios tamaños, escalas y estados (23 escenarios, incluida la página del llavero y las monedas del costo del banco).
+
+---
 
 ## [5.0.0] - 2026-11-25
 

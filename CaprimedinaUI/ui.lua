@@ -109,9 +109,6 @@ local function InitUIDefaults()
 
     if db.spinAnim == nil then db.spinAnim = true end
 
-    -- Escala inicial de las bolas Jugador/Objetivo: 1.50 para que se vean
-    -- bien en pantallas tactiles (Winlator/Android). Se aplica una sola vez
-    -- (version 2); despues manda lo que el usuario elija en el menu.
     if db.unitScaleVer ~= 2 then
         db.unitScaleVer = 2
 
@@ -123,9 +120,6 @@ local function InitUIDefaults()
             db.targetScale = 1.50
         end
 
-        -- Con la bola del jugador mas grande, el objetivo en su posicion
-        -- original (270) quedaria encima. Se separa solo si sigue en el
-        -- sitio por defecto; si el usuario ya lo movio, se respeta.
         if db.targetX == nil or db.targetX == 270 then
             db.targetX = 390
         end
@@ -172,36 +166,23 @@ local function ApplyPoint(frame, prefix)
     end
 end
 
-
-local function CapriSetupPetBar()
-    if not CapriUIEnabled() then return end
-    if _G["CapriPetBarContainer"] then return end 
-
-    
-    local petContainer
-    if type(CreateFrame) == "function" and RegisterStateDriver then
-        petContainer = CreateFrame("Frame", "CapriPetBarContainer", UIParent, "SecureHandlerStateTemplate")
-    else
-        petContainer = CreateFrame("Frame", "CapriPetBarContainer", UIParent) -- Fallback para 1.12.1
-    end
-
-    
-    petContainer:SetWidth((30 * 10) + (4 * 9))
-    petContainer:SetHeight(30)
-    
+local function CapriPositionPetBar(petContainer)
+    if not petContainer then return end
+    if InCombatLockdown and InCombatLockdown() then return end
 
     if MainMenuExpBar then
+        petContainer:ClearAllPoints()
         petContainer:SetPoint("BOTTOMRIGHT", MainMenuExpBar, "TOPRIGHT", 0, 5)
     end
-
 
     for i = 1, 10 do
         local btn = _G["PetActionButton" .. i]
         if btn then
-            btn:SetParent(petContainer)
+            if btn:GetParent() ~= petContainer then
+                btn:SetParent(petContainer)
+            end
             btn:ClearAllPoints()
-            
-           
+
             if i == 1 then
                 btn:SetPoint("LEFT", petContainer, "LEFT", 0, 0)
             else
@@ -209,23 +190,39 @@ local function CapriSetupPetBar()
             end
         end
     end
+end
 
+local function CapriSetupPetBar()
+    if not CapriUIEnabled() then return end
 
-    if RegisterStateDriver then
-        RegisterStateDriver(petContainer, "visibility", "[pet] show; hide")
-    else
-        
-        petContainer:RegisterEvent("UNIT_PET")
-        petContainer:RegisterEvent("PLAYER_ENTERING_WORLD")
-        petContainer:RegisterEvent("PET_BAR_UPDATE")
-        petContainer:SetScript("OnEvent", function(self)
-            if PetHasActionBar() then
-                self:Show()
-            else
-                self:Hide()
-            end
-        end)
+    local petContainer = _G["CapriPetBarContainer"]
+    if not petContainer then
+        if type(CreateFrame) == "function" and RegisterStateDriver then
+            petContainer = CreateFrame("Frame", "CapriPetBarContainer", UIParent, "SecureHandlerStateTemplate")
+        else
+            petContainer = CreateFrame("Frame", "CapriPetBarContainer", UIParent)
+        end
+
+        petContainer:SetWidth((30 * 10) + (4 * 9))
+        petContainer:SetHeight(30)
+
+        if RegisterStateDriver then
+            RegisterStateDriver(petContainer, "visibility", "[pet] show; hide")
+        else
+            petContainer:RegisterEvent("UNIT_PET")
+            petContainer:RegisterEvent("PLAYER_ENTERING_WORLD")
+            petContainer:RegisterEvent("PET_BAR_UPDATE")
+            petContainer:SetScript("OnEvent", function(self)
+                if PetHasActionBar() then
+                    self:Show()
+                else
+                    self:Hide()
+                end
+            end)
+        end
     end
+
+    CapriPositionPetBar(petContainer)
 end
 
 local function CapriSetupBarArt()
@@ -233,7 +230,6 @@ local function CapriSetupBarArt()
         return
     end
 
-   
     CapriSetupPetBar()
 
     local framesToHide = {
@@ -263,7 +259,10 @@ local function CapriSetupBarArt()
         local f = _G[name]
         if f then
             f:Hide()
-            f.Show = function() end
+            if not f._capriHideHooked then
+                f._capriHideHooked = true
+                f.Show = function() end
+            end
             f:ClearAllPoints()
         end
     end
@@ -282,11 +281,25 @@ local function CapriSetupBarArt()
         end
     end
 
-    if MainMenuBar then MainMenuBar:SetWidth(488) end
-    if MainMenuExpBar then MainMenuExpBar:SetWidth(488) end
-    if MainMenuBarMaxLevelBar then MainMenuBarMaxLevelBar:SetWidth(488) end
-    if ReputationWatchBar then ReputationWatchBar:SetWidth(488) end
-    if ReputationWatchStatusBar then ReputationWatchStatusBar:SetWidth(488) end
+    if not (InCombatLockdown and InCombatLockdown()) then
+        local barW = 504
+        if MainMenuBar then
+            MainMenuBar:SetWidth(barW)
+            MainMenuBar:SetScale(1.0)
+        end
+        if MainMenuExpBar then MainMenuExpBar:SetWidth(barW) end
+        if MainMenuBarMaxLevelBar then MainMenuBarMaxLevelBar:SetWidth(barW) end
+        if ReputationWatchBar then ReputationWatchBar:SetWidth(barW) end
+        if ReputationWatchStatusBar then ReputationWatchStatusBar:SetWidth(barW) end
+        if MainMenuBarTexture2 then MainMenuBarTexture2:SetWidth(barW * 0.5) end
+        if MainMenuBarTexture3 then MainMenuBarTexture3:SetWidth(barW * 0.5) end
+        if MainMenuXPBarTexture0 then MainMenuXPBarTexture0:SetWidth(barW * 0.5) end
+        if MainMenuXPBarTexture1 then MainMenuXPBarTexture1:SetWidth(barW * 0.5) end
+        if ReputationWatchBarTexture0 then ReputationWatchBarTexture0:SetWidth(barW * 0.5) end
+        if ReputationWatchBarTexture1 then ReputationWatchBarTexture1:SetWidth(barW * 0.5) end
+        if MainMenuMaxLevelBar0 then MainMenuMaxLevelBar0:SetWidth(barW * 0.5) end
+        if MainMenuMaxLevelBar1 then MainMenuMaxLevelBar1:SetWidth(barW * 0.5) end
+    end
 
     local noClickFrames = {
         ShapeshiftBarFrame,
@@ -311,8 +324,6 @@ local function CapriUpdateBlizzardBarLayout()
         return
     end
 
- 
-    
     if ShapeshiftBarFrame and MainMenuExpBar then
         ShapeshiftBarFrame:ClearAllPoints()
         ShapeshiftBarFrame:SetPoint("BOTTOMLEFT", MainMenuExpBar, "TOPLEFT", 0, 5)
@@ -366,6 +377,11 @@ local function CapriUpdateBlizzardBarLayout()
         CharacterMicroButton:SetPoint("LEFT", MainMenuBarArtFrame, "LEFT", 38, 0)
     end
 
+    if KeyRingButton and CharacterBag3Slot then
+        KeyRingButton:ClearAllPoints()
+        KeyRingButton:SetPoint("RIGHT", CharacterBag3Slot, "LEFT", -3, 0)
+    end
+
     if MainMenuBarLeftEndCap then
         MainMenuBarLeftEndCap:SetPoint("RIGHT", MainMenuBarArtFrame, "LEFT", 30, 0)
     end
@@ -375,10 +391,6 @@ local function CapriUpdateBlizzardBarLayout()
     end
 end
 
--- Los buffs/debuffs del jugador cuelgan de ConsolidatedBuffs (BuffFrame se
--- re-ancla ahi solo cada frame). Si el minimapa crece, el bloque de auras
--- queda tapado; anclandolo al borde izquierdo del minimapa se mueve con el
--- y queda siempre visible. -8/+24 = posicion original con escala 1.
 local function CapriAnchorPlayerAuras()
     if not CapriUIEnabled() then return end
     if not (Minimap and ConsolidatedBuffs) then return end
@@ -389,51 +401,76 @@ local function CapriAnchorPlayerAuras()
     ConsolidatedBuffs:ClearAllPoints()
     ConsolidatedBuffs:SetPoint("TOPRIGHT", Minimap, "TOPLEFT", -8, 24)
 
-    -- Que los iconos de buffs/debuffs crezcan o encojan junto al minimapa.
     ConsolidatedBuffs:SetScale(s)
     if BuffFrame then BuffFrame:SetScale(s) end
     if TemporaryEnchantFrame then TemporaryEnchantFrame:SetScale(s) end
 end
 
+local isUpdatingFrames = false
+
+local function CapriRefreshAll()
+    if not CapriUIEnabled() or isUpdatingFrames then
+        return
+    end
+
+    if InCombatLockdown and InCombatLockdown() then
+        return
+    end
+
+    isUpdatingFrames = true
+
+    CapriSetupBarArt()
+
+    if CapriPlayerAnchor and PlayerFrame then
+        CapriPlayerAnchor:SetScale(CaprimedinaUIDB.playerScale or 1.0)
+        PlayerFrame:SetScale(CaprimedinaUIDB.playerScale or 1.0)
+        PlayerFrame:ClearAllPoints()
+        PlayerFrame:SetPoint("TOPLEFT", CapriPlayerAnchor, "TOPLEFT", 0, 0)
+    end
+
+    if CapriTargetAnchor and TargetFrame then
+        CapriTargetAnchor:SetScale(CaprimedinaUIDB.targetScale or 1.0)
+        TargetFrame:SetScale(CaprimedinaUIDB.targetScale or 1.0)
+        TargetFrame:ClearAllPoints()
+        TargetFrame:SetPoint("TOPLEFT", CapriTargetAnchor, "TOPLEFT", 0, 0)
+    end
+
+    if CapriMinimapAnchor and MinimapCluster then
+        CapriMinimapAnchor:SetScale(CaprimedinaUIDB.minimapScale or 1.0)
+        MinimapCluster:SetScale(CaprimedinaUIDB.minimapScale or 1.0)
+        MinimapCluster:ClearAllPoints()
+        MinimapCluster:SetPoint("TOPRIGHT", CapriMinimapAnchor, "TOPRIGHT", 0, 0)
+    end
+
+    CapriAnchorPlayerAuras()
+    CapriUpdateBlizzardBarLayout()
+    UpdateExpBarText()
+
+    isUpdatingFrames = false
+end
+
 local uiManageHooked = false
 
 local function HookUIManage()
-    if uiManageHooked or type(UIParent_ManageFramePositions) ~= "function" then
+    if uiManageHooked then
         return
     end
 
     uiManageHooked = true
 
-    hooksecurefunc("UIParent_ManageFramePositions", function()
-        if not CapriUIEnabled() or (InCombatLockdown and InCombatLockdown()) then
-            return
+    local funcs = {
+        "UIParent_ManageFramePositions",
+        "MainMenuBar_UpdateArt",
+        "ReputationWatchBar_Update",
+        "ShapeshiftBar_Update",
+        "PetActionBar_Update",
+    }
+
+    for _, fnName in ipairs(funcs) do
+        if type(_G[fnName]) == "function" then
+            hooksecurefunc(fnName, CapriRefreshAll)
         end
-
-        if CapriPlayerAnchor and PlayerFrame then
-            CapriPlayerAnchor:SetScale(CaprimedinaUIDB.playerScale or 1.0)
-            PlayerFrame:SetScale(CaprimedinaUIDB.playerScale or 1.0)
-            PlayerFrame:ClearAllPoints()
-            PlayerFrame:SetPoint("TOPLEFT", CapriPlayerAnchor, "TOPLEFT", 0, 0)
-        end
-
-        if CapriTargetAnchor and TargetFrame then
-            CapriTargetAnchor:SetScale(CaprimedinaUIDB.targetScale or 1.0)
-            TargetFrame:SetScale(CaprimedinaUIDB.targetScale or 1.0)
-            TargetFrame:ClearAllPoints()
-            TargetFrame:SetPoint("TOPLEFT", CapriTargetAnchor, "TOPLEFT", 0, 0)
-        end
-
-        if CapriMinimapAnchor and MinimapCluster then
-            CapriMinimapAnchor:SetScale(CaprimedinaUIDB.minimapScale or 1.0)
-            MinimapCluster:SetScale(CaprimedinaUIDB.minimapScale or 1.0)
-            MinimapCluster:ClearAllPoints()
-            MinimapCluster:SetPoint("TOPRIGHT", CapriMinimapAnchor, "TOPRIGHT", 0, 0)
-        end
-
-        CapriAnchorPlayerAuras()
-
-        CapriUpdateBlizzardBarLayout()
-    end)
+    end
 end
 
 local isEditMode = false
@@ -453,11 +490,11 @@ local function SavePos(f, dbKey)
     end
 end
 
-
 local ctxMenu = CreateFrame("Frame", "CapriContextMenu", UIParent)
-ctxMenu:SetWidth(300)
+ctxMenu:SetWidth(480)
 ctxMenu:SetPoint("CENTER")
 ctxMenu:SetFrameStrata("TOOLTIP")
+ctxMenu:SetClampedToScreen(true)
 C.StyleWindow(ctxMenu)
 ctxMenu:SetMovable(true)
 ctxMenu:EnableMouse(true)
@@ -471,13 +508,16 @@ end)
 ctxMenu:Hide()
 
 local ctxTitle = ctxMenu:CreateFontString(nil, "OVERLAY")
-C.SetOutlineFont(ctxTitle, 16)
-ctxTitle:SetPoint("TOP", 0, -15)
+C.SetOutlineFont(ctxTitle, 22)
+ctxTitle:SetPoint("TOP", 0, -18)
 
 local ctxClose = C.CreateStyledClose(ctxMenu)
+ctxClose:SetSize(54, 46)
+if ctxClose.text then C.SetOutlineFont(ctxClose.text, 20) end
 
-local ctxAccept = C.CreateStyledButton(ctxMenu, "Aceptar", 120, 25, true)
-ctxAccept:SetPoint("BOTTOM", 0, 12)
+local ctxAccept = C.CreateStyledButton(ctxMenu, "Aceptar", 260, 50, true)
+ctxAccept:SetPoint("BOTTOM", 0, 18)
+if ctxAccept.text then C.SetOutlineFont(ctxAccept.text, 18) end
 ctxAccept:SetScript("OnClick", function()
     ctxMenu:Hide()
 end)
@@ -487,22 +527,30 @@ local adjustRows = {}
 local function GetAdjustRow(i)
     if not adjustRows[i] then
         local r = CreateFrame("Frame", nil, ctxMenu)
-        r:SetWidth(200)
-        r:SetHeight(25)
+        r:SetWidth(436)
+        r:SetHeight(50)
 
         r.label = r:CreateFontString(nil, "OVERLAY")
-        C.SetOutlineFont(r.label, 13)
-        r.label:SetPoint("LEFT", 10, 0)
+        C.SetOutlineFont(r.label, 18)
+        r.label:SetPoint("LEFT", 8, 0)
 
         r.val = r:CreateFontString(nil, "OVERLAY")
-        C.SetOutlineFont(r.val, 13)
-        r.val:SetPoint("RIGHT", -60, 0)
+        C.SetOutlineFont(r.val, 19)
+        r.val:SetJustifyH("RIGHT")
+        r.val:SetPoint("RIGHT", -156, 0)
 
-        r.btnMinus = C.CreateStyledButton(r, "-", 22, 22)
-        r.btnMinus:SetPoint("RIGHT", -30, 0)
+        r.btnMinus = C.CreateStyledButton(r, "-", 64, 46)
+        r.btnMinus:SetPoint("RIGHT", -76, 0)
+        if r.btnMinus.text then C.SetOutlineFont(r.btnMinus.text, 24) end
 
-        r.btnPlus = C.CreateStyledButton(r, "+", 22, 22)
-        r.btnPlus:SetPoint("RIGHT", -5, 0)
+        r.btnPlus = C.CreateStyledButton(r, "+", 64, 46)
+        r.btnPlus:SetPoint("RIGHT", 0, 0)
+        if r.btnPlus.text then C.SetOutlineFont(r.btnPlus.text, 24) end
+
+        if C.StyleLeatherButton then
+            C.StyleLeatherButton(r.btnMinus)
+            C.StyleLeatherButton(r.btnPlus)
+        end
 
         r.UpdateText = function(self)
             if not self.adj then
@@ -585,21 +633,23 @@ local function ShowContextMenu(menuKey)
         r:Hide()
     end
 
-    local yOff = -40
+    local yOff = -78
 
     if data.adjusts then
         for i, adj in ipairs(data.adjusts) do
             local row = GetAdjustRow(i)
+            row:ClearAllPoints()
             row:SetPoint("TOP", 0, yOff)
             row.label:SetText(adj.label)
             row.adj, row.btnMinus.adj, row.btnMinus.row, row.btnPlus.adj, row.btnPlus.row = adj, adj, row, adj, row
             row:UpdateText()
             row:Show()
-            yOff = yOff - 30
+            yOff = yOff - 58
         end
     end
 
-    ctxMenu:SetHeight(math.abs(yOff) + 45)
+    ctxMenu:SetHeight(math.abs(yOff) + 84)
+    if C.CerrarMenusEdicion then C.CerrarMenusEdicion(ctxMenu) end
     ctxMenu:Show()
 end
 
@@ -610,15 +660,13 @@ local function CreateDraggable(f, name, dbKey, menuKey)
 
     f:SetBackdrop({
         bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         tile = true,
-        tileSize = 8,
-        edgeSize = 8,
-        insets = { left = 2, right = 2, top = 2, bottom = 2 }
+        tileSize = 8
     })
 
     f:SetBackdropColor(0, 1, 0, 0)
     f:SetBackdropBorderColor(0, 1, 0, 0)
+    f.marcoEdicion = C.CrearMarcoEdicion and C.CrearMarcoEdicion(f, 0.25, 0.90, 0.35, 2)
     f:SetClampedToScreen(true)
 
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -646,13 +694,11 @@ local function CreateDraggable(f, name, dbKey, menuKey)
     end)
 
     f:SetScript("OnMouseUp", function(self, button)
-        
         if button == "RightButton" and isEditMode and menuKey then
             ShowContextMenu(menuKey)
         end
     end)
 end
-
 
 CreateDraggable(CapriDragMain, "PRINCIPAL", "dragMain")
 CreateDraggable(CapriDragBL, "INF. IZQ.", "dragBL")
@@ -660,43 +706,174 @@ CreateDraggable(CapriDragBR, "INF. DER.", "dragBR")
 CreateDraggable(CapriDragRight, "DERECHA", "dragRight")
 CreateDraggable(CapriDragLeft, "IZQUIERDA", "dragLeft")
 
-
 CreateDraggable(CapriPlayerAnchor, "JUGADOR", "player", "player")
 CreateDraggable(CapriTargetAnchor, "TARGET", "target", "target")
 CreateDraggable(CapriTooltipAnchor, "TOOLTIP", "ttAnchor", "ttAnchor")
 CreateDraggable(CapriMinimapAnchor, "MINIMAPA", "minimap", "minimap")
 
-
 local MasterEditControl = CreateFrame("Frame", "CapriMasterEditControl", UIParent)
 MasterEditControl:SetFrameStrata("DIALOG")
-MasterEditControl:SetWidth(320)
-MasterEditControl:SetHeight(100)
-MasterEditControl:SetPoint("TOP", 0, -80)
+MasterEditControl:SetClampedToScreen(true)
+MasterEditControl:SetWidth(520)
+MasterEditControl:SetHeight(210)
+MasterEditControl:SetPoint("TOP", 0, -60)
 C.StyleWindow(MasterEditControl)
 MasterEditControl:Hide()
 
 local masterEditTitle = MasterEditControl:CreateFontString(nil, "OVERLAY")
-C.SetOutlineFont(masterEditTitle, 16)
-masterEditTitle:SetPoint("TOP", 0, -15)
+C.SetOutlineFont(masterEditTitle, 22)
+masterEditTitle:SetPoint("TOP", 0, -18)
 masterEditTitle:SetText("MODO EDICION ACTIVO")
 
 local masterEditSub = MasterEditControl:CreateFontString(nil, "OVERLAY")
-C.SetOutlineFont(masterEditSub, 13)
-masterEditSub:SetPoint("TOP", 0, -35)
-masterEditSub:SetText("Mueve los recuadros verdes.")
+C.SetOutlineFont(masterEditSub, 16)
+masterEditSub:SetPoint("TOP", 0, -76)
+masterEditSub:SetText("Arrastra los recuadros verdes o pulsa click derecho.")
 masterEditSub:SetTextColor(0.8, 0.8, 0.8)
 
 local masterEditClose = C.CreateStyledClose(MasterEditControl)
+masterEditClose:SetSize(54, 46)
+if masterEditClose.text then C.SetOutlineFont(masterEditClose.text, 20) end
 masterEditClose:SetScript("OnClick", function()
     CallCapriEdit()
 end)
 
-local btnMasterAccept = C.CreateStyledButton(MasterEditControl, "Aceptar y Cerrar", 150, 25, true)
-btnMasterAccept:SetPoint("BOTTOM", 0, 12)
+local btnMasterAccept = C.CreateStyledButton(MasterEditControl, "Aceptar y Cerrar", 280, 54, true)
+btnMasterAccept:SetPoint("BOTTOM", 0, 22)
+if btnMasterAccept.text then C.SetOutlineFont(btnMasterAccept.text, 18) end
 btnMasterAccept:SetScript("OnClick", function()
     CallCapriEdit()
 end)
 
+local function EstilizarModoEdicion()
+    if not C.BAG_MEDIA or not C.CrearBorde9 then
+        return
+    end
+
+    local M = C.BAG_MEDIA
+    local CrearBorde9 = C.CrearBorde9
+    local ColocarBorde9 = C.ColocarBorde9
+    local StyleLeatherButton = C.StyleLeatherButton
+
+    MasterEditControl:SetSize(520, 210)
+    MasterEditControl:SetBackdrop({ bgFile = M .. "bolsa_cuerpo", tile = true, tileSize = 128 })
+    MasterEditControl:SetBackdropColor(1, 1, 1, 1)
+    local bordeMaster = CrearBorde9(MasterEditControl, M .. "bolsa_borde", 128, 32)
+    ColocarBorde9(bordeMaster, 520, 210, 32)
+
+    local bandMaster = CreateFrame("Frame", nil, MasterEditControl)
+    bandMaster:SetPoint("TOPLEFT", 2, -2)
+    bandMaster:SetPoint("TOPRIGHT", -2, -2)
+    bandMaster:SetHeight(62)
+    bandMaster:SetFrameLevel(MasterEditControl:GetFrameLevel())
+    bandMaster:SetBackdrop({ bgFile = M .. "bolsa_solapa_cuerpo", tile = true, tileSize = 128 })
+    local bordeBandMaster = CrearBorde9(bandMaster, M .. "bolsa_solapa_borde", 64, 16)
+    ColocarBorde9(bordeBandMaster, 516, 62, 16)
+
+    masterEditTitle:SetParent(bandMaster)
+    masterEditTitle:ClearAllPoints()
+    masterEditTitle:SetPoint("LEFT", bandMaster, "LEFT", 22, 0)
+    masterEditTitle:SetPoint("RIGHT", bandMaster, "RIGHT", -84, 0)
+    masterEditTitle:SetJustifyH("LEFT")
+    C.SetOutlineFont(masterEditTitle, 22)
+    masterEditTitle:SetTextColor(1, 0.90, 0.65)
+
+    masterEditSub:ClearAllPoints()
+    masterEditSub:SetPoint("TOP", MasterEditControl, "TOP", 0, -82)
+    C.SetOutlineFont(masterEditSub, 16)
+    masterEditSub:SetTextColor(0.82, 0.75, 0.62)
+
+    masterEditClose:ClearAllPoints()
+    masterEditClose:SetPoint("TOPRIGHT", -10, -10)
+    masterEditClose:SetSize(54, 46)
+    masterEditClose:SetFrameLevel(bandMaster:GetFrameLevel() + 2)
+    StyleLeatherButton(masterEditClose)
+    if masterEditClose.text then
+        C.SetOutlineFont(masterEditClose.text, 20)
+    end
+
+    btnMasterAccept:ClearAllPoints()
+    btnMasterAccept:SetPoint("BOTTOM", 0, 22)
+    btnMasterAccept:SetSize(280, 54)
+    StyleLeatherButton(btnMasterAccept)
+    if btnMasterAccept.text then
+        C.SetOutlineFont(btnMasterAccept.text, 18)
+    end
+
+    ctxMenu:SetWidth(480)
+    ctxMenu:SetBackdrop({ bgFile = M .. "bolsa_cuerpo", tile = true, tileSize = 128 })
+    ctxMenu:SetBackdropColor(1, 1, 1, 1)
+    local bordeCtx = CrearBorde9(ctxMenu, M .. "bolsa_borde", 128, 32)
+    ColocarBorde9(bordeCtx, 480, ctxMenu:GetHeight() or 220, 32)
+    ctxMenu:HookScript("OnSizeChanged", function()
+        ColocarBorde9(bordeCtx, ctxMenu:GetWidth() or 480, ctxMenu:GetHeight() or 220, 32)
+    end)
+
+    local bandCtx = CreateFrame("Frame", nil, ctxMenu)
+    bandCtx:SetPoint("TOPLEFT", 2, -2)
+    bandCtx:SetPoint("TOPRIGHT", -2, -2)
+    bandCtx:SetHeight(62)
+    bandCtx:SetFrameLevel(ctxMenu:GetFrameLevel())
+    bandCtx:SetBackdrop({ bgFile = M .. "bolsa_solapa_cuerpo", tile = true, tileSize = 128 })
+    local bordeBandCtx = CrearBorde9(bandCtx, M .. "bolsa_solapa_borde", 64, 16)
+    ColocarBorde9(bordeBandCtx, 476, 62, 16)
+
+    ctxTitle:SetParent(bandCtx)
+    ctxTitle:ClearAllPoints()
+    ctxTitle:SetPoint("LEFT", bandCtx, "LEFT", 22, 0)
+    ctxTitle:SetPoint("RIGHT", bandCtx, "RIGHT", -84, 0)
+    ctxTitle:SetJustifyH("LEFT")
+    C.SetOutlineFont(ctxTitle, 22)
+    ctxTitle:SetTextColor(1, 0.90, 0.65)
+
+    ctxClose:ClearAllPoints()
+    ctxClose:SetPoint("TOPRIGHT", -10, -10)
+    ctxClose:SetSize(54, 46)
+    ctxClose:SetFrameLevel(bandCtx:GetFrameLevel() + 2)
+    StyleLeatherButton(ctxClose)
+    if ctxClose.text then
+        C.SetOutlineFont(ctxClose.text, 20)
+    end
+
+    ctxAccept:ClearAllPoints()
+    ctxAccept:SetPoint("BOTTOM", 0, 18)
+    ctxAccept:SetSize(260, 50)
+    StyleLeatherButton(ctxAccept)
+    if ctxAccept.text then
+        C.SetOutlineFont(ctxAccept.text, 18)
+    end
+
+    local recuadros = {
+        CapriDragMain,
+        CapriDragBL,
+        CapriDragBR,
+        CapriDragRight,
+        CapriDragLeft,
+        CapriPlayerAnchor,
+        CapriTargetAnchor,
+        CapriTooltipAnchor,
+        CapriMinimapAnchor,
+    }
+
+    for _, f in ipairs(recuadros) do
+        if f then
+            f:SetBackdrop({
+                bgFile = M .. "bolsa_cuerpo",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true,
+                tileSize = 64,
+                edgeSize = 8,
+                insets = { left = 2, right = 2, top = 2, bottom = 2 },
+            })
+            f:SetBackdropColor(0, 1, 0, 0)
+            f:SetBackdropBorderColor(0, 1, 0, 0)
+            if f.text then
+                C.SetOutlineFont(f.text, 12)
+                f.text:SetTextColor(1, 0.86, 0.48)
+            end
+        end
+    end
+end
 
 local ui = CreateFrame("Frame", "CapriUICoreFrame", UIParent)
 ui:RegisterEvent("VARIABLES_LOADED")
@@ -704,12 +881,47 @@ ui:RegisterEvent("PLAYER_ENTERING_WORLD")
 ui:RegisterEvent("PLAYER_XP_UPDATE")
 ui:RegisterEvent("UPDATE_EXHAUSTION")
 ui:RegisterEvent("PLAYER_REGEN_ENABLED")
+ui:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
+ui:RegisterEvent("PLAYER_TALENT_UPDATE")
+ui:RegisterEvent("UPDATE_SHAPESHIFT_FORMS")
+ui:RegisterEvent("UPDATE_BONUS_ACTIONBAR")
+ui:RegisterEvent("ACTIONBAR_PAGE_CHANGED")
+ui:RegisterEvent("UNIT_PET")
+ui:RegisterEvent("PET_BAR_UPDATE")
+ui:RegisterEvent("PLAYER_LEVEL_UP")
 
-ui:SetScript("OnEvent", function(self, event)
+local refreshDelay = 0
+local refreshPending = false
+
+local function QueueRefreshOnUpdate(self, elapsed)
+    if not refreshPending then
+        self:SetScript("OnUpdate", nil)
+        return
+    end
+    refreshDelay = refreshDelay - (elapsed or 0)
+    if refreshDelay <= 0 then
+        refreshPending = false
+        self:SetScript("OnUpdate", nil)
+        CapriRefreshAll()
+    end
+end
+
+local function QueueRefresh(delay)
+    if not CapriUIEnabled() then return end
+    refreshDelay = delay or 0.15
+    refreshPending = true
+    ui:SetScript("OnUpdate", QueueRefreshOnUpdate)
+end
+
+ui:SetScript("OnEvent", function(self, event, arg1)
     CaprimedinaUIDB = CaprimedinaUIDB or {}
 
     if event == "VARIABLES_LOADED" then
         InitUIDefaults()
+
+        if C.BAG_MEDIA then
+            EstilizarModoEdicion()
+        end
 
         ApplyPoint(CapriDragLeft, "dragLeft")
         ApplyPoint(CapriDragBL, "dragBL")
@@ -728,25 +940,41 @@ ui:SetScript("OnEvent", function(self, event)
 
     elseif event == "PLAYER_ENTERING_WORLD" then
         if CapriUIEnabled() then
-            CapriSetupBarArt()
-            CapriUpdateBlizzardBarLayout()
-            UpdateExpBarText()
             HookUIManage()
-            CapriAnchorPlayerAuras()
+            CapriRefreshAll()
 
             if not (InCombatLockdown and InCombatLockdown()) and type(UIParent_ManageFramePositions) == "function" then
                 UIParent_ManageFramePositions()
             end
+            QueueRefresh(0.15)
         else
             UpdateExpBarText()
         end
 
-    elseif event == "PLAYER_XP_UPDATE" or event == "UPDATE_EXHAUSTION" then
+    elseif event == "PLAYER_XP_UPDATE" or event == "UPDATE_EXHAUSTION" or event == "PLAYER_LEVEL_UP" then
         UpdateExpBarText()
+        if event == "PLAYER_LEVEL_UP" and CapriUIEnabled() then
+            QueueRefresh(0.15)
+        end
+
+    elseif event == "ACTIVE_TALENT_GROUP_CHANGED"
+        or event == "PLAYER_TALENT_UPDATE"
+        or event == "UPDATE_SHAPESHIFT_FORMS"
+        or event == "UPDATE_BONUS_ACTIONBAR"
+        or event == "ACTIONBAR_PAGE_CHANGED"
+        or event == "PET_BAR_UPDATE"
+        or (event == "UNIT_PET" and arg1 == "player") then
+        if CapriUIEnabled() then
+            CapriRefreshAll()
+            QueueRefresh(0.15)
+        end
 
     elseif event == "PLAYER_REGEN_ENABLED" then
-        if CapriUIEnabled() and type(UIParent_ManageFramePositions) == "function" then
-            UIParent_ManageFramePositions()
+        if CapriUIEnabled() then
+            CapriRefreshAll()
+            if type(UIParent_ManageFramePositions) == "function" then
+                UIParent_ManageFramePositions()
+            end
         end
     end
 end)
@@ -778,8 +1006,15 @@ SlashCmdList["CAPRIEDIT"] = function()
     for _, f in pairs(frames) do
         if f then
             f:EnableMouse(isEditMode)
-            f:SetBackdropColor(0, 1, 0, isEditMode and 0.6 or 0)
-            f:SetBackdropBorderColor(0, 1, 0, isEditMode and 0.6 or 0)
+            f:SetBackdropColor(0.16, 0.11, 0.07, isEditMode and 0.72 or 0)
+            f:SetBackdropBorderColor(0.25, 0.90, 0.35, isEditMode and 0.95 or 0)
+            if f.marcoEdicion then
+                if isEditMode then
+                    f.marcoEdicion:Mostrar(0.25, 0.90, 0.35, 1)
+                else
+                    f.marcoEdicion:Ocultar()
+                end
+            end
             f:SetFrameStrata(isEditMode and "DIALOG" or "BACKGROUND")
 
             if f.text then
@@ -798,7 +1033,15 @@ SlashCmdList["CAPRIEDIT"] = function()
         MasterEditControl:Hide()
         ctxMenu:Hide()
     end
+
+    if C.NotifyEditMode then
+        C.NotifyEditMode(isEditMode)
+    end
 end
 
-SLASH_CAPRIEDIT1 = "/capri"
+C.ToggleEditMode = SlashCmdList["CAPRIEDIT"]
+
+-- "/capri" ya lo usa el menu de configuracion (menu_config.lua); el modo
+-- edicion tiene sus propios comandos para que no se pisen.
+SLASH_CAPRIEDIT1 = "/editar"
 SLASH_CAPRIEDIT2 = "/cui"

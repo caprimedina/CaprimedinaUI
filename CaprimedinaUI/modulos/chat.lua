@@ -16,8 +16,6 @@ local function SafeShown(f)
 return f ~= nil and f:IsShown()
 end
 
--- Botones de accion del addon (objetivo / atacar / saltar).
--- Se ocultan mientras el chat esta grande y se restauran al volver a chico.
 local function ChatActionButtonsShow()
 	local ab = _G.CapriBotonesAccion
 	if not ab then return end
@@ -25,15 +23,18 @@ local function ChatActionButtonsShow()
 		return
 	end
 	if not ab:IsShown() then ab:Show() end
+	local mv = _G.CapriBotonesMovimiento
+	if mv and not mv:IsShown() then mv:Show() end
 end
 local function ChatActionButtonsHide()
 	local ab = _G.CapriBotonesAccion
 	if ab then ab:Hide() end
+	local mv = _G.CapriBotonesMovimiento
+	if mv then mv:Hide() end
 end
 
-
-local CAPRI_NOOP_MOVE = function() end   
-local CAPRI_NOOP_DRAG = function() end  
+local CAPRI_NOOP_MOVE = function() end
+local CAPRI_NOOP_DRAG = function() end
 local CAPRI_ORIG_CF_DRAGSTART = _G.ChatFrame_OnDragStart
 local function KillGlobalChatDrag()
 	_G.ChatFrame_OnDragStart = CAPRI_NOOP_DRAG
@@ -44,10 +45,8 @@ local function RestoreGlobalChatDrag()
 	end
 end
 
-
 CAPRI_HARDSTOP_TICKS = 0
 CAPRI_CTRL_TICKS = 0
-
 
 local hiddenButtons = {}
 local movedButtons = {}
@@ -163,13 +162,124 @@ local chatHiddenByUser = false
 local hiddenFrames = {}
 local hiddenTabs = {}
 local hiddenExtra = {}
--- Declaraciones adelantadas: estas funciones se definen mas abajo pero
--- HideAllChat/ShowAllChat las usan.
+local hookedHideFrames = {}
 local UpdateChatDockLayout
 local ApplyChatOverlayState
 local function GetChatTab(i)
 local cf = _G["ChatFrame" .. i]
 return _G["ChatFrame" .. i .. "Tab"] or (cf and cf.tab) or nil
+end
+local function IsChatEditing()
+local eb = ChatFrame1EditBox
+return (eb and eb:IsVisible()) and true or false
+end
+local function ShouldBlockChatShow()
+if not ChatEnabled() then
+    return false
+end
+if not chatHiddenByUser then
+    return false
+end
+if IsChatEditing() then
+    return false
+end
+if CapriChatControl and CapriChatControl.state == 1 then
+    return false
+end
+return true
+end
+local function HookSingleChatHideFrame(f)
+if not f or hookedHideFrames[f] then
+    return
+end
+local origShow = f.Show
+local origSetAlpha = f.SetAlpha
+hookedHideFrames[f] = {
+    show = origShow,
+    setAlpha = origSetAlpha
+}
+if origShow then
+    f.Show = function(self)
+        if ShouldBlockChatShow() then
+            if type(UIFrameFadeRemoveFrame) == "function" then
+                UIFrameFadeRemoveFrame(self)
+            end
+            self:Hide()
+            return
+        end
+        origShow(self)
+    end
+end
+if origSetAlpha then
+    f.SetAlpha = function(self, alpha)
+        if ShouldBlockChatShow() then
+            origSetAlpha(self, 0)
+            return
+        end
+        origSetAlpha(self, alpha)
+    end
+end
+end
+local function InstallChatHideHooks()
+local count = NUM_CHAT_WINDOWS or 1
+for i = 1, count do
+    HookSingleChatHideFrame(_G["ChatFrame" .. i])
+    HookSingleChatHideFrame(GetChatTab(i))
+end
+if _G.GeneralDockManager then
+    HookSingleChatHideFrame(_G.GeneralDockManager)
+end
+end
+local function RestoreChatHideHooks()
+for f, data in pairs(hookedHideFrames) do
+    if f then
+        if data.show then
+            f.Show = data.show
+        end
+        if data.setAlpha then
+            f.SetAlpha = data.setAlpha
+        end
+    end
+    hookedHideFrames[f] = nil
+end
+end
+local function ForceFrameHiddenImmediate(f)
+if not f then
+    return
+end
+HookSingleChatHideFrame(f)
+if type(UIFrameFadeRemoveFrame) == "function" then
+    UIFrameFadeRemoveFrame(f)
+end
+if f.EnableMouse then
+    f:EnableMouse(false)
+end
+local data = hookedHideFrames[f]
+if data and data.setAlpha then
+    data.setAlpha(f, 0)
+elseif f.SetAlpha then
+    f:SetAlpha(0)
+end
+f:Hide()
+end
+local function ForceFrameShownImmediate(f, enableMouse)
+if not f then
+    return
+end
+local data = hookedHideFrames[f]
+if data and data.setAlpha then
+    data.setAlpha(f, 1)
+elseif f.SetAlpha then
+    f:SetAlpha(1)
+end
+if enableMouse and f.EnableMouse then
+    f:EnableMouse(true)
+end
+if data and data.show then
+    data.show(f)
+elseif f.Show then
+    f:Show()
+end
 end
 local function IsInMicroMenu(f)
 local p = f:GetParent()
@@ -185,10 +295,8 @@ local function HideAllChat()
 if not ChatEnabled() then
 return
 end
--- Antes de ocultar dejamos la ventana SIEMPRE en su tamano/posicion normal.
--- Asi, si se abrio grande, al volver a mostrarla nunca queda "grande".
 UpdateChatDockLayout(true)
-if ChatFrame1 and ChatFrame1.EnableMouse then ChatFrame1:EnableMouse(false) end
+InstallChatHideHooks()
 local count = NUM_CHAT_WINDOWS or 1
  for i = 1, count do
      local cf = _G["ChatFrame" .. i]
@@ -197,37 +305,42 @@ local count = NUM_CHAT_WINDOWS or 1
          local tab = GetChatTab(i)
          hiddenTabs[i] = (tab and tab:IsShown()) and true or false
      end
-     if cf then
-         cf:Hide()
-     end
-     local tab = GetChatTab(i)
-     if tab then
-         tab:Hide()
-     end
+     ForceFrameHiddenImmediate(cf)
+     ForceFrameHiddenImmediate(GetChatTab(i))
  end
- local f = EnumerateFrames()
- while f do
-     local n = f:GetName()
-     if n and not hiddenExtra[n] then
-         local low = string.lower(n)
-         if not string.find(low, "friendsframe")
-             and not string.find(low, "whoframe")
-             and not string.find(low, "guildframe")
-             and not string.find(low, "ignoreframe") then
-             if (string.find(low, "social") or string.find(low, "friend") or string.find(low, "contact"))
-                 and string.find(low, "button")
-                 and not IsInMicroMenu(f)
-                 and f:IsShown() then
-                 hiddenExtra[n] = true
-                 f:Hide()
+ if _G.GeneralDockManager then
+     ForceFrameHiddenImmediate(_G.GeneralDockManager)
+ end
+ if not CapriExtraSocialButtons then
+     CapriExtraSocialButtons = {}
+     local f = EnumerateFrames()
+     while f do
+         local n = f:GetName()
+         if n then
+             local low = string.lower(n)
+             if not string.find(low, "friendsframe")
+                 and not string.find(low, "whoframe")
+                 and not string.find(low, "guildframe")
+                 and not string.find(low, "ignoreframe") then
+                 if (string.find(low, "social") or string.find(low, "friend") or string.find(low, "contact"))
+                     and string.find(low, "button")
+                     and not IsInMicroMenu(f) then
+                     CapriExtraSocialButtons[#CapriExtraSocialButtons + 1] = n
+                 end
              end
          end
+         f = EnumerateFrames(f)
      end
-     f = EnumerateFrames(f)
+ end
+ for i = 1, #CapriExtraSocialButtons do
+     local n = CapriExtraSocialButtons[i]
+     local f = _G[n]
+     if f and f:IsShown() and not hiddenExtra[n] then
+         hiddenExtra[n] = true
+         f:Hide()
+     end
  end
  chatHiddenByUser = true
- -- Apagar los overlays: con el chat oculto, un toque sobre la zona del chat
- -- NO debe abrirlo. Solo Enter o el boton de la carta pueden mostrarlo.
  ApplyChatOverlayState()
 end
 local function ShowAllChat()
@@ -235,20 +348,23 @@ if not ChatEnabled() then
 return
 end
 chatHiddenByUser = false
--- Garantizar geometria "pequena" al volver a mostrar (evita quedar grande).
+InstallChatHideHooks()
 local eb = ChatFrame1EditBox
 if not (eb and eb:IsVisible()) then
     UpdateChatDockLayout(true)
+end
+if _G.GeneralDockManager then
+    ForceFrameShownImmediate(_G.GeneralDockManager, false)
 end
 local count = NUM_CHAT_WINDOWS or 1
  for i = 1, count do
      local cf = _G["ChatFrame" .. i]
      if cf and (i == 1 or hiddenFrames[i] == true) then
-         cf:Show()
+         ForceFrameShownImmediate(cf, false)
      end
      local tab = GetChatTab(i)
      if tab and (i == 1 or hiddenTabs[i] == true) then
-         tab:Show()
+         ForceFrameShownImmediate(tab, true)
      end
  end
  for n, _ in pairs(hiddenExtra) do
@@ -263,17 +379,26 @@ local count = NUM_CHAT_WINDOWS or 1
  ApplyChatOverlayState()
 end
 local function RestoreHiddenChatFrames()
+chatHiddenByUser = false
+RestoreChatHideHooks()
+if _G.GeneralDockManager then
+    _G.GeneralDockManager:SetAlpha(1)
+    _G.GeneralDockManager:Show()
+end
 for i, shown in pairs(hiddenFrames) do
 local cf = _G["ChatFrame" .. i]
-if cf and shown then
-cf:Show()
+if cf then
+cf:SetAlpha(1)
+if shown then cf:Show() end
 end
     hiddenFrames[i] = nil
  end
  for i, shown in pairs(hiddenTabs) do
      local tab = GetChatTab(i)
-     if tab and shown then
-         tab:Show()
+     if tab then
+         tab:SetAlpha(1)
+         if tab.EnableMouse then tab:EnableMouse(true) end
+         if shown then tab:Show() end
      end
      hiddenTabs[i] = nil
  end
@@ -284,19 +409,12 @@ end
      end
      hiddenExtra[n] = nil
  end
- chatHiddenByUser = false
 end
 
-
 local DOCK_X = 17
-local DOCK_GAP_BASE = 4      -- casi pegado a la barra de experiencia
-local DOCK_GAP_BAR = 5       -- aire entre las barras (pet/auras) y el chat
+local DOCK_GAP_BASE = 4
+local DOCK_GAP_BAR = 5
 
--- Altura que ocupan las barras que van ARRIBA de la barra de experiencia.
--- Si el jugador usa pet, auras/formas o reputacion, el chat sube por encima;
--- si no usa ese espacio, se queda casi pegado a la barra de experiencia.
--- Se detecta en VIVO (UnitExists/GetNumShapeshiftForms) porque los state drivers
--- de las barras no siempre refrescan IsShown() al invocar/retirar la mascota.
 local PET_BAR_H    = 30
 local STANCE_BAR_H = 34
 local REP_BAR_H    = 12
@@ -334,7 +452,6 @@ local function GetChatDockExtraHeight()
 	return extra
 end
 
--- Aplica SOLO la geometria chica (sirve tambien con el modulo desactivado).
 local function ApplySmallGeometry()
 	if not ChatFrame1 then return end
 	local mainBar = MainMenuBarArtFrame or UIParent
@@ -345,7 +462,32 @@ local function ApplySmallGeometry()
 	ChatFrame1:SetWidth(478)
 	ChatFrame1:SetHeight(130)
 	ChatFrame1:SetPoint("BOTTOMLEFT", rel, "TOPLEFT", DOCK_X, DOCK_GAP_BASE + GetChatDockExtraHeight())
-	if ChatFrame1.SetUserPlaced then ChatFrame1:SetUserPlaced(true) end
+	if ChatFrame1.SetUserPlaced then pcall(ChatFrame1.SetUserPlaced, ChatFrame1, true) end
+end
+
+local function RestoreBlizzardChat()
+	if not ChatFrame1 then return end
+	ChatFrame1:SetScale(1)
+	ChatFrame1:ClearAllPoints()
+	ChatFrame1:SetWidth(430)
+	ChatFrame1:SetHeight(120)
+	ChatFrame1:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 35, 60)
+	if ChatFrame1.SetUserPlaced then pcall(ChatFrame1.SetUserPlaced, ChatFrame1, false) end
+	if ChatFrame1.SetFrameStrata then ChatFrame1:SetFrameStrata("LOW") end
+	ChatFrame1:EnableMouse(true)
+	ChatFrame1:SetMovable(true)
+	ChatFrame1.StartMoving = nil
+	ChatFrame1.StartSizing = nil
+	ChatFrame1.isLocked = 0
+	ChatFrame1.isFloating = false
+	ChatFrame1.isDocked = 1
+	if ChatFrame1.RegisterForDrag then ChatFrame1:RegisterForDrag("LeftButton") end
+	if ChatFrame1.SetScript then
+		ChatFrame1:SetScript("OnDragStart", CAPRI_ORIG_CF_DRAGSTART)
+		ChatFrame1:SetScript("OnDragStop", _G.ChatFrame_OnDragStop)
+	end
+	local tab = _G.ChatFrame1Tab or ChatFrame1.tab
+	if tab then tab:Show() end
 end
 
 local function UpdateChatDockLayoutImpl(force)
@@ -357,8 +499,6 @@ local function UpdateChatDockLayoutImpl(force)
 		if eb and eb:IsVisible() then return end
 	end
 	ApplySmallGeometry()
-	-- En modo normal el fondo del chat es invisible (look limpio del addon).
-	-- Al forzar (ocultar/mostrar) tambien se limpia el alpha del modo grande.
 	local bgCount = NUM_CHAT_WINDOWS or 1
 	for i = 1, bgCount do
 		local bg = _G["ChatFrame" .. i .. "Background"]
@@ -368,8 +508,6 @@ local function UpdateChatDockLayoutImpl(force)
 end
 UpdateChatDockLayout = UpdateChatDockLayoutImpl
 
--- Enciende/apaga los overlays (la zona clickeable del chat) segun el estado.
--- Con el chat oculto o abierto/grande, el overlay queda apagado.
 local function ApplyChatOverlayStateImpl()
 	if not ChatFrame1 then return end
 	local eb = ChatFrame1EditBox
@@ -379,7 +517,9 @@ local function ApplyChatOverlayStateImpl()
 	if so then
 		if chatHiddenByUser or editing or big then
 			so:Hide()
-		else
+		elseif not so:IsShown() then
+			so:SetFrameStrata("LOW")
+			so:SetFrameLevel((ChatFrame1:GetFrameLevel() or 1) + 5)
 			so:ClearAllPoints()
 			so:SetAllPoints(ChatFrame1)
 			so:Show()
@@ -391,7 +531,6 @@ local function ApplyChatOverlayStateImpl()
 end
 ApplyChatOverlayState = ApplyChatOverlayStateImpl
 
-
 local GREAT_P1 = { point = "TOPLEFT",     rel = "TOPLEFT", x = 150,  y = -50 }
 local GREAT_P2 = { point = "BOTTOMRIGHT", rel = "RIGHT",   x = -150, y = -14 }
 local function ReanchorGreat()
@@ -400,13 +539,12 @@ local function ReanchorGreat()
 	local p2, _, rp2, x2, y2 = ChatFrame1:GetPoint(2)
 	if p1 == GREAT_P1.point and x1 == GREAT_P1.x and y1 == GREAT_P1.y
 	   and p2 == GREAT_P2.point and rp2 == GREAT_P2.rel and x2 == GREAT_P2.x and y2 == GREAT_P2.y then
-		return  
+		return
 	end
 	ChatFrame1:ClearAllPoints()
 	ChatFrame1:SetPoint("TOPLEFT", UIParent, GREAT_P1.rel, GREAT_P1.x, GREAT_P1.y)
 	ChatFrame1:SetPoint("BOTTOMRIGHT", UIParent, GREAT_P2.rel, GREAT_P2.x, GREAT_P2.y)
 end
-
 
 local function GuardOneFrame(f)
 	if not f then return end
@@ -421,14 +559,20 @@ local function GuardOneFrame(f)
 	if f.StartMoving ~= CAPRI_NOOP_MOVE then f.StartMoving = CAPRI_NOOP_MOVE end
 	if f.StartSizing  ~= CAPRI_NOOP_MOVE then f.StartSizing  = CAPRI_NOOP_MOVE end
 end
-local function GuardTree(f, depth)
+local GuardTree
+local function GuardTreeChildren(depth, ...)
+	local n = select("#", ...)
+	for i = 1, n do
+		local c = select(i, ...)
+		if c then GuardTree(c, depth) end
+	end
+end
+
+GuardTree = function(f, depth)
 	if not f or (depth or 0) > 8 then return end
 	GuardOneFrame(f)
 	if f.GetChildren then
-		local children = { f:GetChildren() }
-		for _, child in ipairs(children) do
-			GuardTree(child, (depth or 0) + 1)
-		end
+		GuardTreeChildren((depth or 0) + 1, f:GetChildren())
 	end
 end
 local function GuardChatFrameMovement()
@@ -441,7 +585,6 @@ local function GuardChatFrameMovement()
 	GuardOneFrame(ChatFrame1EditBox)
 end
 
-
 local function CapriLockFrame(f, isMain)
 if not f or not ChatEnabled() then
 return
@@ -450,8 +593,10 @@ if f.SetMovable then
      f:SetMovable(false)
  end
  if isMain then
-     if f.SetUserPlaced then f:SetUserPlaced(true) end
-     if f.SetDontSavePosition then f:SetDontSavePosition(true) end
+     -- En 3.3.5a SetUserPlaced falla con "Frame X is not movable or resizable"
+     -- en frames como ChatFrame1Tab, asi que se llama de forma protegida.
+     if f.SetUserPlaced then pcall(f.SetUserPlaced, f, true) end
+     if f.SetDontSavePosition then pcall(f.SetDontSavePosition, f, true) end
  end
  f.isLocked = 1
  f.isFloating = false
@@ -463,16 +608,22 @@ if f.SetMovable then
      f:RegisterForDrag()
  end
 end
-local function CapriLockRecursive(f, isMain, depth)
+local CapriLockRecursive
+local function CapriLockChildren(depth, ...)
+	local n = select("#", ...)
+	for i = 1, n do
+		local c = select(i, ...)
+		if c then CapriLockRecursive(c, false, depth) end
+	end
+end
+
+CapriLockRecursive = function(f, isMain, depth)
 if not f or (depth or 0) > 8 then
 return
 end
 CapriLockFrame(f, isMain)
 if f.GetChildren then
-    local children = { f:GetChildren() }
-    for _, child in ipairs(children) do
-        CapriLockRecursive(child, false, (depth or 0) + 1)
-    end
+    CapriLockChildren((depth or 0) + 1, f:GetChildren())
 end
 end
 
@@ -486,7 +637,9 @@ local editBox = ChatFrame1EditBox
  end
  BackupEditBox()
  editBox:SetParent(UIParent)
- editBox:SetFrameStrata("DIALOG")
+ if not (ChatFrame1 and ChatFrame1._capriZRaised) then
+     editBox:SetFrameStrata("DIALOG")
+ end
  editBox:SetFrameLevel(200)
  editBox:ClearAllPoints()
  editBox:SetPoint("TOP", UIParent, "TOP", 0, -10)
@@ -542,15 +695,14 @@ if not ChatFrame1 or ChatFrame1.capriOverlaysDone then
      ChatFrame1:SetHyperlinksEnabled(true)
  end
  local smallOverlay = CreateFrame("Button", "CapriChatSmallOverlay", UIParent)
- smallOverlay:SetFrameStrata("MEDIUM")
+ smallOverlay:SetFrameStrata("LOW")
+ smallOverlay:SetFrameLevel((ChatFrame1:GetFrameLevel() or 1) + 5)
  smallOverlay:SetAllPoints(ChatFrame1)
  smallOverlay:RegisterForClicks("AnyUp")
  smallOverlay:SetScript("OnClick", function()
      if not ChatEnabled() then
          return
      end
-     -- Si el usuario oculto el chat, tocar esta zona NO debe abrirlo.
-     -- (Solo Enter o el boton de la carta lo muestran.)
      if chatHiddenByUser then
          return
      end
@@ -815,6 +967,10 @@ if not ChatFrame1 then
  end
 end
 
+-- Declarado antes de SetupChatControl para que el OnUpdate de CapriChatControl
+-- (definido más abajo) capture este local y no un global nil.
+local capriHardStop
+
 local function SetupChatControl()
 if not ChatEnabled() then
 return
@@ -831,51 +987,48 @@ if not CapriChatControl then
  CapriChatControl:Show()
  local chatCtrlTimer = 0
  CapriChatControl:SetScript("OnUpdate", function(self, elapsed)
-     if not ChatEnabled() then
+     if not ChatEnabled() or not ChatFrame1 then
          return
      end
-     if not ChatFrame1 then
+     chatCtrlTimer = chatCtrlTimer + elapsed
+     if chatCtrlTimer < 0.05 then
          return
      end
-
+     chatCtrlTimer = 0
 
      CAPRI_CTRL_TICKS = (CAPRI_CTRL_TICKS or 0) + 1
      if self.state == 1 then
          KillGlobalChatDrag()
-        
          if ChatFrame1.StartMoving ~= CAPRI_NOOP_MOVE then ChatFrame1.StartMoving = CAPRI_NOOP_MOVE end
          if ChatFrame1.StartSizing  ~= CAPRI_NOOP_MOVE then ChatFrame1.StartSizing  = CAPRI_NOOP_MOVE end
-         if ChatFrame1.SetScript then
+         if ChatFrame1.SetScript and ChatFrame1:GetScript("OnDragStart") ~= CAPRI_NOOP_DRAG then
              ChatFrame1:SetScript("OnDragStart", CAPRI_NOOP_DRAG)
              ChatFrame1:SetScript("OnDragStop",  CAPRI_NOOP_DRAG)
+             if ChatFrame1.RegisterForDrag then ChatFrame1:RegisterForDrag() end
          end
-         if ChatFrame1.RegisterForDrag then ChatFrame1:RegisterForDrag() end
-         if ChatFrame1.SetMovable then ChatFrame1:SetMovable(false) end
+         if ChatFrame1.IsMovable and ChatFrame1:IsMovable() and ChatFrame1.SetMovable then
+             ChatFrame1:SetMovable(false)
+         end
          ChatFrame1.isLocked = 1
          ChatFrame1.isFloating = false
          local tab = _G["ChatFrame1Tab"] or ChatFrame1.tab
          if tab then
              if tab.StartMoving ~= CAPRI_NOOP_MOVE then tab.StartMoving = CAPRI_NOOP_MOVE end
              if tab.StartSizing  ~= CAPRI_NOOP_MOVE then tab.StartSizing  = CAPRI_NOOP_MOVE end
-             if tab.SetScript then
+             if tab.SetScript and tab:GetScript("OnDragStart") ~= CAPRI_NOOP_DRAG then
                  tab:SetScript("OnDragStart", CAPRI_NOOP_DRAG)
                  tab:SetScript("OnDragStop",  CAPRI_NOOP_DRAG)
+                 if tab.RegisterForDrag then tab:RegisterForDrag() end
              end
-             if tab.RegisterForDrag then tab:RegisterForDrag() end
-             if tab.SetMovable then tab:SetMovable(false) end
+             if tab.IsMovable and tab:IsMovable() and tab.SetMovable then
+                 tab:SetMovable(false)
+             end
              tab.isLocked = 1
          end
-    
          ReanchorGreat()
          if ChatFrame1.StopMovingOrSizing then ChatFrame1:StopMovingOrSizing() end
      end
 
-     
-     chatCtrlTimer = chatCtrlTimer + elapsed
-     if chatCtrlTimer < 0.05 then
-         return
-     end
-     chatCtrlTimer = 0
      local eb = ChatFrame1EditBox
      if not eb then
          return
@@ -884,8 +1037,11 @@ if not CapriChatControl then
      local count = NUM_CHAT_WINDOWS or 1
      if isChatOpen and self.state ~= 1 then
          self.state = 1
+         if capriHardStop then capriHardStop:Show() end
          KillGlobalChatDrag()
-         ChatFrame1:SetFrameStrata("DIALOG")
+         if not (C and type(C.AlFrente) == "function") then
+             ChatFrame1:SetFrameStrata("DIALOG")
+         end
          ChatFrame1:EnableMouse(true)
          if ChatFrame1.SetHyperlinksEnabled then
              ChatFrame1:SetHyperlinksEnabled(true)
@@ -896,11 +1052,14 @@ if not CapriChatControl then
          if ChatFrame1.bigBlocker then
              ChatFrame1.bigBlocker:Hide()
          end
+         ChatFrame1:SetAlpha(1)
          ChatFrame1:Show()
-         -- Si se abrio con Enter estando oculto, mostrar tambien la pestana.
          if chatHiddenByUser then
              local hiddenTab = GetChatTab(1)
-             if hiddenTab then hiddenTab:Show() end
+             if hiddenTab then
+                 hiddenTab:SetAlpha(1)
+                 hiddenTab:Show()
+             end
          end
          ChatFrame1:SetScale(1.8)
          ChatFrame1:ClearAllPoints()
@@ -939,8 +1098,16 @@ if not CapriChatControl then
          GuardChatFrameMovement()
      elseif not isChatOpen and self.state ~= 0 then
          self.state = 0
+         if capriHardStop then capriHardStop:Hide() end
          RestoreGlobalChatDrag()
-         ChatFrame1:SetFrameStrata("LOW")
+         if C and type(C.RestaurarChat) == "function" then
+             C.RestaurarChat()
+         else
+             ChatFrame1:SetFrameStrata("LOW")
+             if ChatFrame1EditBox and ChatFrame1EditBox.SetFrameStrata then
+                 ChatFrame1EditBox:SetFrameStrata("DIALOG")
+             end
+         end
          ChatFrame1:EnableMouse(false)
          if ChatFrame1.bigBlocker then ChatFrame1.bigBlocker:Hide() end
          for i = 1, count do
@@ -991,11 +1158,18 @@ if not CapriChatControl then
          LockChatFrame()
          GuardChatFrameMovement()
      end
+     if self.state == 1 and C and type(C.AlFrente) == "function" and not ChatFrame1._capriZRaised then
+         if isChatOpen and not ChatFrame1._capriZOpenedThisTurn then
+             ChatFrame1._capriZOpenedThisTurn = true
+             C.AlFrente(ChatFrame1)
+         end
+     elseif not isChatOpen then
+         ChatFrame1._capriZOpenedThisTurn = false
+     end
  end)
 end
 
 local chatFixCtrl
-local capriHardStop
 
 local function DisableChatModifications()
 RestoreGlobalChatDrag()
@@ -1027,10 +1201,8 @@ if ChatFrame1 and ChatFrame1.chatToggleBtn then
  RestoreEditBox()
  RestoreHiddenChatFrames()
  ChatActionButtonsShow()
- -- Dejar la ventana visible y con la geometria chica al desactivar el modulo.
- ApplySmallGeometry()
+ RestoreBlizzardChat()
  if ChatFrame1 then
-     if ChatFrame1.EnableMouse then ChatFrame1:EnableMouse(false) end
      if ChatFrame1.SetFrameStrata then ChatFrame1:SetFrameStrata("LOW") end
  end
 end
@@ -1048,7 +1220,6 @@ chatFixCtrl:RegisterEvent("PLAYER_PET_CHANGED")
 chatFixCtrl:Hide()
 chatFixCtrl:SetScript("OnEvent", function(self, event, unit)
 if not ChatEnabled() then return end
--- Solo nos interesa el jugador para UNIT_PET
 if event == "UNIT_PET" and unit and unit ~= "player" then return end
 LockChatFrame()
 GuardChatFrameMovement()
@@ -1056,8 +1227,6 @@ if CapriChatControl and CapriChatControl.state == 1 then
 KillGlobalChatDrag()
 ReanchorGreat()
 end
--- Refrescar dock al instante cuando cambia pet/auras/reputacion.
--- Si el chat esta oculto, JAMAS mostrarlo: solo reforzar el ocultamiento.
 if chatHiddenByUser then
 	EnforceHiddenChat()
 else
@@ -1066,23 +1235,22 @@ end
 end)
 function EnforceHiddenChat()
 	if not chatHiddenByUser then return end
-	local eb = ChatFrame1EditBox
-	local escribiendo = eb and eb:IsVisible()
-	if escribiendo then return end
+	if IsChatEditing() then return end
 	if CapriChatControl and CapriChatControl.state == 1 then return end
+	InstallChatHideHooks()
 	local cnt = NUM_CHAT_WINDOWS or 1
 	for i = 1, cnt do
-		local cf2 = _G["ChatFrame" .. i]
-		if cf2 and cf2:IsShown() then cf2:Hide() end
-		local tab2 = GetChatTab(i)
-		if tab2 and tab2:IsShown() then tab2:Hide() end
+		ForceFrameHiddenImmediate(_G["ChatFrame" .. i])
+		ForceFrameHiddenImmediate(GetChatTab(i))
+	end
+	if _G.GeneralDockManager then
+		ForceFrameHiddenImmediate(_G.GeneralDockManager)
 	end
 end
 
 local function EnsureDockPosition()
 	if not ChatFrame1 then return end
 	if not ChatEnabled() then return end
-	-- Si esta oculto, JAMAS aplicar geometria ni mostrar: solo ocultar.
 	if chatHiddenByUser then
 		EnforceHiddenChat()
 		return
@@ -1097,7 +1265,6 @@ local function EnsureDockPosition()
 	end
 end
 
--- Acceso para pruebas/diagnostico (no afecta produccion)
 _G.CapriChatSetHiddenByUser = function(v)
 	chatHiddenByUser = (v and true or false)
 	if v then
@@ -1109,33 +1276,24 @@ end
 
 local chatFixTimer = 0
 chatFixCtrl:SetScript("OnUpdate", function(self, elapsed)
-if not ChatEnabled() then return end
-if not ChatFrame1 then return end
--- Cada frame: mantener la posicion chica frente al reanclaje del juego.
-EnsureDockPosition()
+if not ChatEnabled() or not ChatFrame1 then return end
 chatFixTimer = chatFixTimer + elapsed
-if chatFixTimer < 0.2 then return end
+if chatFixTimer < 0.25 then return end
 chatFixTimer = 0
-LockChatFrame()
-GuardChatFrameMovement()
-UpdateChatDockLayout()
+EnsureDockPosition()
+if ChatFrame1.isLocked ~= 1 or ChatFrame1.StartMoving ~= CAPRI_NOOP_MOVE or (ChatFrame1.IsMovable and ChatFrame1:IsMovable()) then
+	LockChatFrame()
+	GuardChatFrameMovement()
+end
 if CapriChatControl and CapriChatControl.state == 1 then
      KillGlobalChatDrag()
      ReanchorGreat()
  end
  local eb = ChatFrame1EditBox
  local escribiendo = eb and eb:IsVisible()
- -- Si el usuario oculto el chat, mantenerlo oculto de verdad:
- -- nada (ni pestañas ni pestanas sociales) debe reabrirlo, salvo Enter.
  if chatHiddenByUser and not escribiendo
      and not (CapriChatControl and CapriChatControl.state == 1) then
-     local cnt = NUM_CHAT_WINDOWS or 1
-     for i = 1, cnt do
-         local cf2 = _G["ChatFrame" .. i]
-         if cf2 and cf2:IsShown() then cf2:Hide() end
-         local tab2 = GetChatTab(i)
-         if tab2 and tab2:IsShown() then tab2:Hide() end
-     end
+     EnforceHiddenChat()
  end
  ApplyChatOverlayState()
  if ChatFrame1.chatToggleBtn then
@@ -1148,9 +1306,16 @@ if CapriChatControl and CapriChatControl.state == 1 then
 end)
 capriHardStop = CreateFrame("Frame", "CapriHardStop", UIParent)
 capriHardStop:Hide()
-capriHardStop:SetScript("OnUpdate", function()
-if not ChatEnabled() then return end
-if ChatFrame1 and CapriChatControl and CapriChatControl.state == 1 then
+local hardStopTimer = 0
+capriHardStop:SetScript("OnUpdate", function(self, elapsed)
+if not ChatEnabled() then self:Hide(); return end
+if not (ChatFrame1 and CapriChatControl and CapriChatControl.state == 1) then
+    self:Hide()
+    return
+end
+hardStopTimer = hardStopTimer + (elapsed or 0)
+if hardStopTimer < 0.05 then return end
+hardStopTimer = 0
      CAPRI_HARDSTOP_TICKS = (CAPRI_HARDSTOP_TICKS or 0) + 1
      KillGlobalChatDrag()
      GuardChatFrameMovement()
@@ -1164,7 +1329,6 @@ if ChatFrame1 and CapriChatControl and CapriChatControl.state == 1 then
          and ChatFrame1:GetScript("OnMouseUp") ~= ChatFrame1.capriMouseUpHandler then
          ChatFrame1:SetScript("OnMouseUp", ChatFrame1.capriMouseUpHandler)
      end
- end
 end)
 
 local function CapriInitialize()
@@ -1172,8 +1336,7 @@ if not ChatEnabled() then
 DisableChatModifications()
 return
 end
--- Evitar que el juego reancla el chat dockeado por su cuenta (invocar mascota,
--- cambiar de aura, etc.) pisando nuestra posicion.
+InstallChatHideHooks()
 if type(hooksecurefunc) == "function" then
   if type(FCF_UpdateDockedFramePosition) == "function" then
     hooksecurefunc("FCF_UpdateDockedFramePosition", function()
@@ -1199,7 +1362,6 @@ SetupChatControl()
 
 if CapriChatControl then CapriChatControl:Show() end
 if chatFixCtrl then chatFixCtrl:Show() end
-if capriHardStop then capriHardStop:Show() end
 
 pcall(LockChatFrame)
 pcall(GuardChatFrameMovement)

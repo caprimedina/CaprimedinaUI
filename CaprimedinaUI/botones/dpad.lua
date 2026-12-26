@@ -6,10 +6,11 @@ local MAX_OFFSET = 85
 local DPAD_TEXTURE = "Interface\\AddOns\\CaprimedinaUI\\texturas\\ring_thin"
 
 local function DpadDB()
+    if type(CaprimedinaUIDB) ~= "table" then CaprimedinaUIDB = {} end
     local db = CaprimedinaUIDB
     if db.dpadVisible == nil then db.dpadVisible = true end
-    if not db.dpadScale or db.dpadScale <= 0 then db.dpadScale = 1.0 end
-    if not db.dpadAlpha or db.dpadAlpha <= 0 then db.dpadAlpha = 0.3 end
+    if not db.dpadScale or db.dpadScale <= 0 then db.dpadScale = 0.65 end
+    if not db.dpadAlpha or db.dpadAlpha <= 0 then db.dpadAlpha = 1.0 end
     return db
 end
 
@@ -24,18 +25,17 @@ end
 
 local dpadAnchor = CreateFrame("Frame", "CapriDPadAnchor", UIParent)
 dpadAnchor:SetSize(290, 290)
-dpadAnchor:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 29, 29)
+dpadAnchor:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 186.538405950938, 160.282111106347)
 dpadAnchor:SetFrameStrata("BACKGROUND")
 dpadAnchor:SetBackdrop({
     bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true, tileSize = 8, edgeSize = 8,
-    insets = { left = 2, right = 2, top = 2, bottom = 2 }
+    tile = true, tileSize = 8
 })
 dpadAnchor:SetBackdropColor(0, 1, 0, 0)
 dpadAnchor:SetBackdropBorderColor(0, 1, 0, 0)
+dpadAnchor.marcoEdicion = C.CrearMarcoEdicion and C.CrearMarcoEdicion(dpadAnchor, 0.25, 0.90, 0.35, 2)
 dpadAnchor:SetMovable(true)
-dpadAnchor:SetClampedToScreen(true) 
+dpadAnchor:SetClampedToScreen(true)
 dpadAnchor:EnableMouse(false)
 dpadAnchor:RegisterForDrag("LeftButton")
 
@@ -50,7 +50,6 @@ stick:SetPoint("CENTER", dpadAnchor, "CENTER")
 stick:SetFrameStrata("LOW")
 stick:EnableMouse(false)
 
--- Dos anillos finos dorados, sin letras, como en la referencia movil.
 local outerRing = CreateJoystickTexture(stick, 270, DPAD_TEXTURE, 0.95, "ARTWORK")
 outerRing:SetVertexColor(1, 0.86, 0.40, 0.95)
 
@@ -62,9 +61,6 @@ knobFrame:SetFrameLevel(stick:GetFrameLevel() + 2)
 local knobRing = CreateJoystickTexture(knobFrame, 96, DPAD_TEXTURE, 0.95, "OVERLAY")
 knobRing:SetVertexColor(1, 0.86, 0.40, 0.95)
 
--- Sombra y halo del circulo interior. Al mover la palanca, el circulo
--- "sobresale" (crece un poco, se ilumina y deja sombra debajo), como el
--- stick de un dpad nativo de Android. Quieto queda exactamente igual.
 local knobShadow = CreateJoystickTexture(knobFrame, 100,
     "Interface\\AddOns\\CaprimedinaUI\\texturas\\disc", 0, "BACKGROUND")
 knobShadow:SetVertexColor(0, 0, 0, 0)
@@ -74,7 +70,6 @@ local knobGlow = CreateJoystickTexture(knobFrame, 132,
     "Interface\\AddOns\\CaprimedinaUI\\texturas\\glow", 0, "ARTWORK")
 knobGlow:SetVertexColor(1, 0.86, 0.40, 0)
 
--- 0 = quieto, 1 = palanca al maximo. Se anima suavemente en OnUpdate.
 local knobPop, knobPopTarget = 0, 0
 local KNOB_POP_SCALE = 0.16
 
@@ -108,13 +103,11 @@ local function KeyboardKnob()
     knobFrame:ClearAllPoints()
     knobFrame:SetPoint("CENTER", stick, "CENTER", dx * MAX_OFFSET, dy * MAX_OFFSET)
 
-    -- Cuanto mas lejos del centro, mas sobresale el circulo.
     local m = math.sqrt(dx * dx + dy * dy)
     if m > 1 then m = 1 end
     knobPopTarget = m
 end
 
--- Animacion del "sobresalir": sube y baja suave, sin saltos.
 stick:SetScript("OnUpdate", function(self, elapsed)
     if knobPop == knobPopTarget then return end
     local step = (elapsed or 0.016) * 9
@@ -148,9 +141,12 @@ local function ApplyDPadLayout()
     dpadAnchor:SetScale(db.dpadScale)
 end
 
+C.DPadAplicar = ApplyDPadLayout
+
 local dpadMenu = CreateFrame("Frame", "CapriDPadMenu", UIParent)
 dpadMenu:SetFrameStrata("TOOLTIP")
-dpadMenu:SetSize(300, 160)
+dpadMenu:SetClampedToScreen(true)
+dpadMenu:SetSize(480, 278)
 dpadMenu:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 C.StyleWindow(dpadMenu)
 dpadMenu:SetMovable(true)
@@ -161,19 +157,24 @@ dpadMenu:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
 dpadMenu:Hide()
 
 local dmTitle = dpadMenu:CreateFontString(nil, "OVERLAY")
-C.SetOutlineFont(dmTitle, 16)
-dmTitle:SetPoint("TOP", dpadMenu, "TOP", 0, -15)
+C.SetOutlineFont(dmTitle, 22)
+dmTitle:SetPoint("TOP", dpadMenu, "TOP", 0, -18)
 dmTitle:SetText("AJUSTES DE JOYSTICK")
 dmTitle:SetTextColor(1, 1, 1)
 
 local dmClose = C.CreateStyledClose(dpadMenu)
+dmClose:SetSize(54, 46)
+if dmClose.text then C.SetOutlineFont(dmClose.text, 20) end
 
 local dmScaleVal = dpadMenu:CreateFontString(nil, "OVERLAY")
-C.SetOutlineFont(dmScaleVal, 14)
+C.SetOutlineFont(dmScaleVal, 19)
+dmScaleVal:SetJustifyH("RIGHT")
 local dmAlphaVal = dpadMenu:CreateFontString(nil, "OVERLAY")
-C.SetOutlineFont(dmAlphaVal, 14)
+C.SetOutlineFont(dmAlphaVal, 19)
+dmAlphaVal:SetJustifyH("RIGHT")
 
-local dmToggle = C.CreateStyledButton(dpadMenu, "Visible", 120, 22, true)
+local dmToggle = C.CreateStyledButton(dpadMenu, "Visible", 260, 50, true)
+if dmToggle.text then C.SetOutlineFont(dmToggle.text, 17) end
 
 local function DpadMenuUpdate()
     local db = DpadDB()
@@ -201,31 +202,119 @@ local function DpadAdjustAlpha(delta)
 end
 
 local dmLabel1 = dpadMenu:CreateFontString(nil, "OVERLAY")
-C.SetOutlineFont(dmLabel1, 14); dmLabel1:SetPoint("TOPLEFT", 20, -45); dmLabel1:SetText("Escala:")
-dmScaleVal:SetPoint("TOPLEFT", 110, -45)
+C.SetOutlineFont(dmLabel1, 18); dmLabel1:SetPoint("TOPLEFT", 24, -96); dmLabel1:SetText("Escala:")
+dmScaleVal:SetPoint("TOPRIGHT", -178, -96)
 
-local dmScaleMinus = C.CreateStyledButton(dpadMenu, "-", 26, 22); dmScaleMinus:SetPoint("TOPLEFT", 160, -40)
+local dmScaleMinus = C.CreateStyledButton(dpadMenu, "-", 64, 46); dmScaleMinus:SetPoint("TOPRIGHT", -98, -82)
+if dmScaleMinus.text then C.SetOutlineFont(dmScaleMinus.text, 24) end
 dmScaleMinus:SetScript("OnClick", function() DpadAdjustScale(-0.05) end)
 
-local dmScalePlus = C.CreateStyledButton(dpadMenu, "+", 26, 22); dmScalePlus:SetPoint("TOPLEFT", 195, -40)
+local dmScalePlus = C.CreateStyledButton(dpadMenu, "+", 64, 46); dmScalePlus:SetPoint("TOPRIGHT", -22, -82)
+if dmScalePlus.text then C.SetOutlineFont(dmScalePlus.text, 24) end
 dmScalePlus:SetScript("OnClick", function() DpadAdjustScale(0.05) end)
 
 local dmLabel2 = dpadMenu:CreateFontString(nil, "OVERLAY")
-C.SetOutlineFont(dmLabel2, 14); dmLabel2:SetPoint("TOPLEFT", 20, -80); dmLabel2:SetText("Opacidad:")
-dmAlphaVal:SetPoint("TOPLEFT", 110, -80)
+C.SetOutlineFont(dmLabel2, 18); dmLabel2:SetPoint("TOPLEFT", 24, -156); dmLabel2:SetText("Opacidad:")
+dmAlphaVal:SetPoint("TOPRIGHT", -178, -156)
 
-local dmAlphaMinus = C.CreateStyledButton(dpadMenu, "-", 26, 22); dmAlphaMinus:SetPoint("TOPLEFT", 160, -75)
+local dmAlphaMinus = C.CreateStyledButton(dpadMenu, "-", 64, 46); dmAlphaMinus:SetPoint("TOPRIGHT", -98, -142)
+if dmAlphaMinus.text then C.SetOutlineFont(dmAlphaMinus.text, 24) end
 dmAlphaMinus:SetScript("OnClick", function() DpadAdjustAlpha(-0.05) end)
 
-local dmAlphaPlus = C.CreateStyledButton(dpadMenu, "+", 26, 22); dmAlphaPlus:SetPoint("TOPLEFT", 195, -75)
+local dmAlphaPlus = C.CreateStyledButton(dpadMenu, "+", 64, 46); dmAlphaPlus:SetPoint("TOPRIGHT", -22, -142)
+if dmAlphaPlus.text then C.SetOutlineFont(dmAlphaPlus.text, 24) end
 dmAlphaPlus:SetScript("OnClick", function() DpadAdjustAlpha(0.05) end)
 
-dmToggle:SetPoint("TOP", dpadMenu, "TOP", 0, -115)
+dmToggle:SetPoint("TOP", dpadMenu, "TOP", 0, -206)
 dmToggle:SetScript("OnClick", function()
     local db = DpadDB()
     db.dpadVisible = not db.dpadVisible
     ApplyDPadLayout(); DpadMenuUpdate()
 end)
+
+local function EstilizarDPadMenu()
+    if not C.BAG_MEDIA or not C.CrearBorde9 then
+        return
+    end
+
+    local M = C.BAG_MEDIA
+    local CrearBorde9 = C.CrearBorde9
+    local ColocarBorde9 = C.ColocarBorde9
+    local StyleLeatherButton = C.StyleLeatherButton
+
+    dpadAnchor:SetBackdrop({
+        bgFile = M .. "bolsa_cuerpo",
+        tile = true,
+        tileSize = 64,
+    })
+    dpadAnchor:SetBackdropColor(0.16, 0.11, 0.07, 0)
+    dpadAnchor:SetBackdropBorderColor(0.25, 0.90, 0.35, 0)
+    dpadAnchor.marcoEdicion = C.CrearMarcoEdicion and C.CrearMarcoEdicion(dpadAnchor, 0.25, 0.90, 0.35, 2)
+    if dpadAnchor.text then
+        C.SetOutlineFont(dpadAnchor.text, 12)
+        dpadAnchor.text:SetTextColor(1, 0.86, 0.48)
+    end
+
+    dpadMenu:SetSize(480, 278)
+    dpadMenu:SetBackdrop({ bgFile = M .. "bolsa_cuerpo", tile = true, tileSize = 128 })
+    dpadMenu:SetBackdropColor(1, 1, 1, 1)
+    local borde = CrearBorde9(dpadMenu, M .. "bolsa_borde", 128, 32)
+    ColocarBorde9(borde, 480, 278, 32)
+
+    local banda = CreateFrame("Frame", nil, dpadMenu)
+    banda:SetPoint("TOPLEFT", 2, -2)
+    banda:SetPoint("TOPRIGHT", -2, -2)
+    banda:SetHeight(62)
+    banda:SetFrameLevel(dpadMenu:GetFrameLevel())
+    banda:SetBackdrop({ bgFile = M .. "bolsa_solapa_cuerpo", tile = true, tileSize = 128 })
+    local bordeBanda = CrearBorde9(banda, M .. "bolsa_solapa_borde", 64, 16)
+    ColocarBorde9(bordeBanda, 476, 62, 16)
+
+    dmTitle:SetParent(banda)
+    dmTitle:ClearAllPoints()
+    dmTitle:SetPoint("LEFT", banda, "LEFT", 22, 0)
+    dmTitle:SetPoint("RIGHT", banda, "RIGHT", -84, 0)
+    dmTitle:SetJustifyH("LEFT")
+    C.SetOutlineFont(dmTitle, 22)
+    dmTitle:SetTextColor(1, 0.90, 0.65)
+
+    dmClose:ClearAllPoints()
+    dmClose:SetPoint("TOPRIGHT", -10, -10)
+    dmClose:SetSize(54, 46)
+    dmClose:SetFrameLevel(banda:GetFrameLevel() + 2)
+    StyleLeatherButton(dmClose)
+    if dmClose.text then C.SetOutlineFont(dmClose.text, 20) end
+
+    dmLabel1:ClearAllPoints(); dmLabel1:SetPoint("TOPLEFT", 24, -96)
+    dmScaleVal:ClearAllPoints(); dmScaleVal:SetPoint("TOPRIGHT", -178, -96)
+    dmScaleMinus:ClearAllPoints(); dmScaleMinus:SetPoint("TOPRIGHT", -98, -82)
+    dmScalePlus:ClearAllPoints(); dmScalePlus:SetPoint("TOPRIGHT", -22, -82)
+
+    dmLabel2:ClearAllPoints(); dmLabel2:SetPoint("TOPLEFT", 24, -156)
+    dmAlphaVal:ClearAllPoints(); dmAlphaVal:SetPoint("TOPRIGHT", -178, -156)
+    dmAlphaMinus:ClearAllPoints(); dmAlphaMinus:SetPoint("TOPRIGHT", -98, -142)
+    dmAlphaPlus:ClearAllPoints(); dmAlphaPlus:SetPoint("TOPRIGHT", -22, -142)
+
+    dmToggle:ClearAllPoints(); dmToggle:SetPoint("TOP", dpadMenu, "TOP", 0, -206)
+
+    C.SetOutlineFont(dmLabel1, 18); dmLabel1:SetTextColor(0.85, 0.78, 0.65)
+    C.SetOutlineFont(dmLabel2, 18); dmLabel2:SetTextColor(0.85, 0.78, 0.65)
+    C.SetOutlineFont(dmScaleVal, 19); dmScaleVal:SetTextColor(0.96, 0.92, 0.84)
+    C.SetOutlineFont(dmAlphaVal, 19); dmAlphaVal:SetTextColor(0.96, 0.92, 0.84)
+
+    StyleLeatherButton(dmScaleMinus)
+    StyleLeatherButton(dmScalePlus)
+    StyleLeatherButton(dmAlphaMinus)
+    StyleLeatherButton(dmAlphaPlus)
+    StyleLeatherButton(dmToggle)
+    if dmScaleMinus.text then C.SetOutlineFont(dmScaleMinus.text, 24) end
+    if dmScalePlus.text then C.SetOutlineFont(dmScalePlus.text, 24) end
+    if dmAlphaMinus.text then C.SetOutlineFont(dmAlphaMinus.text, 24) end
+    if dmAlphaPlus.text then C.SetOutlineFont(dmAlphaPlus.text, 24) end
+    if dmToggle.text then C.SetOutlineFont(dmToggle.text, 17) end
+end
+
+EstilizarDPadMenu()
 
 dpadAnchor:SetScript("OnDragStart", function(self) self:StartMoving() end)
 dpadAnchor:SetScript("OnDragStop", function(self)
@@ -234,20 +323,24 @@ dpadAnchor:SetScript("OnDragStop", function(self)
     CaprimedinaUIDB.dpadPoint, CaprimedinaUIDB.dpadRelPoint, CaprimedinaUIDB.dpadX, CaprimedinaUIDB.dpadY = point, relPoint, x, y
 end)
 dpadAnchor:SetScript("OnMouseUp", function(self, button)
-    if button == "RightButton" and CapriMasterEditControl and CapriMasterEditControl:IsVisible() then DpadMenuUpdate(); dpadMenu:Show() end
+    if button == "RightButton" and CapriMasterEditControl and CapriMasterEditControl:IsVisible() then
+        DpadMenuUpdate()
+        if C.CerrarMenusEdicion then C.CerrarMenusEdicion(dpadMenu) end
+        dpadMenu:Show()
+    end
 end)
 
-local origCapriEdit = SlashCmdList["CAPRIEDIT"]
-SlashCmdList["CAPRIEDIT"] = function(msg)
-    if origCapriEdit then origCapriEdit(msg) end
-    local editing = CapriMasterEditControl and CapriMasterEditControl:IsVisible()
+C.RegisterEditMode(function(editing)
     dpadAnchor:EnableMouse(editing)
-    local alpha = editing and 0.6 or 0
-    dpadAnchor:SetBackdropColor(0, 1, 0, alpha)
-    dpadAnchor:SetBackdropBorderColor(0, 1, 0, alpha)
-    if editing then dpadAnchor:SetFrameStrata("DIALOG"); dpadAnchor.text:Show(); stick:EnableMouse(false) 
+    local alpha = editing and 0.72 or 0
+    dpadAnchor:SetBackdropColor(0.16, 0.11, 0.07, alpha)
+    dpadAnchor:SetBackdropBorderColor(0.25, 0.90, 0.35, editing and 0.95 or 0)
+    if dpadAnchor.marcoEdicion then
+        if editing then dpadAnchor.marcoEdicion:Mostrar(0.25, 0.90, 0.35, 1) else dpadAnchor.marcoEdicion:Ocultar() end
+    end
+    if editing then dpadAnchor:SetFrameStrata("DIALOG"); dpadAnchor.text:Show(); stick:EnableMouse(false)
     else dpadAnchor:SetFrameStrata("BACKGROUND"); dpadAnchor.text:Hide(); dpadMenu:Hide(); stick:EnableMouse(false) end
-end
+end)
 
 SLASH_CAPRIDPAD1 = "/dpad"
 SlashCmdList["CAPRIDPAD"] = function()
@@ -261,8 +354,6 @@ dpadInit:RegisterEvent("VARIABLES_LOADED")
 dpadInit:SetScript("OnEvent", function()
     local db = DpadDB()
 
-    -- Rediseno movil: el joystick pasa de la mitad izquierda a la
-    -- esquina inferior izquierda.
     if db.dpadPoint == "LEFT" then
         db.dpadPoint = "BOTTOMLEFT"
         db.dpadRelPoint = "BOTTOMLEFT"
@@ -270,10 +361,19 @@ dpadInit:SetScript("OnEvent", function()
         db.dpadY = 29
     end
 
-    -- Segundo paso: joystick mas grande, pegado a la esquina.
     if db.dpadPoint == "BOTTOMLEFT" and db.dpadX == 55 and db.dpadY == 110 then
         db.dpadX = 29
         db.dpadY = 29
+    end
+
+    if (db.dpadDefaultsVersion or 0) < 2 then
+        if db.dpadAlpha == nil or db.dpadAlpha <= 0.3 then db.dpadAlpha = 1.0 end
+        if db.dpadScale == nil or db.dpadScale == 1 then db.dpadScale = 0.65 end
+        if db.dpadPoint == nil or (db.dpadPoint == "BOTTOMLEFT" and db.dpadX == 29 and db.dpadY == 29) then
+            db.dpadPoint, db.dpadRelPoint = "BOTTOMLEFT", "BOTTOMLEFT"
+            db.dpadX, db.dpadY = 186.538405950938, 160.282111106347
+        end
+        db.dpadDefaultsVersion = 2
     end
 
     if db.dpadPoint then

@@ -1,0 +1,13 @@
+## Interface: 30300
+## Title: CaprimedinaUI_Data
+## Title-esES: CaprimedinaUI_Data
+## Notes: Base de datos compartida de recoleccion (menas, plantas y peces) para CaprimedinaUI.
+## Notes-esES: Base de datos compartida de recoleccion (menas, plantas y peces) para CaprimedinaUI.
+## Author: Caprimedina
+## Version: 1.0.0
+## OptionalDeps: CaprimedinaUI
+## SavedVariables: CaprimedinaGatherDB
+## X-Category: Interface Enhancements
+
+nodes.lua
+init.lua

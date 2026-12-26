@@ -20,9 +20,15 @@ desktop.ini
 dist/
 _dev/
 
-# Datos locales del juego
+# Datos locales del juego y binarios pesados
 WTF/
 Logs/
+*.mpq
+*.MPQ
+
+# Capturas sin procesar y scripts de prueba locales
+imagenes/
+harness_*.lua
 
 # Herramientas de desarrollo
 __pycache__/
@@ -30,3 +36,4 @@ __pycache__/
 
 # Proyectos auxiliares (no forman parte del addon)
 winlator-app/
+mejorar winlator/

@@ -2158,7 +2158,7 @@ local function CrearBotonLlavero(contenedor, slot)
     local b = _G[nombre]
     if not b then
         b = CreateFrame("Button", nombre, contenedor, "ContainerFrameItemButtonTemplate")
-        b:SetSize(37, 37)
+        b:SetSize(44, 44)
     end
     -- ContainerFrame_GenerateFrame asigna IDs invertidos a los botones del
     -- llavero; el ID debe quedar alineado con la ranura que dibujamos.
@@ -2304,7 +2304,7 @@ OrganizeItems = function()
     bagToolBar:Show()
     bagGridPanel:Show()
 
-    local buttonSize = 41
+    local buttonSize = 48
     local gridPad = 10
     local contentTopY = -(BAG_TOP_H + 8 + 38 + 8)
     local startX = BAG_PAD

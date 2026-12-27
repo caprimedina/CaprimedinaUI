@@ -165,13 +165,104 @@ local hiddenExtra = {}
 local hookedHideFrames = {}
 local UpdateChatDockLayout
 local ApplyChatOverlayState
+local SyncDockedFramesToSmall
 local function GetChatTab(i)
 local cf = _G["ChatFrame" .. i]
 return _G["ChatFrame" .. i .. "Tab"] or (cf and cf.tab) or nil
 end
+local function GetSelectedDockedChatFrame()
+	if _G.GENERAL_CHAT_DOCK and _G.GENERAL_CHAT_DOCK.selected then
+		return _G.GENERAL_CHAT_DOCK.selected
+	end
+	if type(_G.FCFDock_GetSelectedWindow) == "function" and _G.GENERAL_CHAT_DOCK then
+		local sel = _G.FCFDock_GetSelectedWindow(_G.GENERAL_CHAT_DOCK)
+		if sel then return sel end
+	end
+	return ChatFrame1
+end
+
+local function GetVisibleEditBox()
+	if ChatFrame1EditBox and ChatFrame1EditBox:IsVisible() then
+		return ChatFrame1EditBox
+	end
+	if type(_G.CHAT_FRAMES) == "table" then
+		for _, name in ipairs(_G.CHAT_FRAMES) do
+			local eb = _G[name .. "EditBox"]
+			if eb and eb:IsVisible() then
+				return eb
+			end
+		end
+	end
+	local count = NUM_CHAT_WINDOWS or 10
+	for i = 2, count do
+		local eb = _G["ChatFrame" .. i .. "EditBox"]
+		if eb and eb:IsVisible() then
+			return eb
+		end
+	end
+	return nil
+end
+
+local function HideAllVisibleEditBoxes()
+	if ChatFrame1EditBox and ChatFrame1EditBox:IsVisible() then
+		ChatFrame1EditBox:ClearFocus()
+		ChatFrame1EditBox:Hide()
+	end
+	if type(_G.CHAT_FRAMES) == "table" then
+		for _, name in ipairs(_G.CHAT_FRAMES) do
+			local eb = _G[name .. "EditBox"]
+			if eb and eb:IsVisible() then
+				eb:ClearFocus()
+				eb:Hide()
+			end
+		end
+	end
+	local count = NUM_CHAT_WINDOWS or 10
+	for i = 2, count do
+		local eb = _G["ChatFrame" .. i .. "EditBox"]
+		if eb and eb:IsVisible() then
+			eb:ClearFocus()
+			eb:Hide()
+		end
+	end
+end
+
+local function StyleActiveEditBox(eb)
+	if not eb or eb == ChatFrame1EditBox then return end
+	if eb.SetParent and eb:GetParent() ~= UIParent then
+		eb:SetParent(UIParent)
+	end
+	if eb.SetAlpha then eb:SetAlpha(1) end
+	if eb.SetFrameStrata then eb:SetFrameStrata("DIALOG") end
+	if eb.SetFrameLevel then eb:SetFrameLevel(200) end
+	local p, rel, rp, x, y = eb:GetPoint(1)
+	if not (p == "TOP" and rel == UIParent and rp == "TOP" and x == 0 and y == -10) then
+		eb:ClearAllPoints()
+		eb:SetPoint("TOP", UIParent, "TOP", 0, -10)
+	end
+	if eb.SetWidth then eb:SetWidth(400) end
+	if eb.SetScale and math.abs((eb:GetScale() or 1) - 1.5) > 0.01 then
+		eb:SetScale(1.5)
+	end
+	if not eb._capriFocusHooked and eb.HookScript then
+		eb._capriFocusHooked = true
+		eb:HookScript("OnEditFocusLost", function(self)
+			if not ChatEnabled() then return end
+			if CapriChatControl and CapriChatControl.state == 1
+				and ChatFrame1 and ChatFrame1.capriChatClicked then
+				ChatFrame1.capriChatClicked = false
+				return
+			end
+			if ChatFrame1 then
+				ChatFrame1.capriChatClicked = false
+			end
+			self:Hide()
+		end)
+	end
+end
+
 local function IsChatEditing()
-local eb = ChatFrame1EditBox
-return (eb and eb:IsVisible()) and true or false
+	return GetVisibleEditBox() ~= nil
 end
 local function ShouldBlockChatShow()
 if not ChatEnabled() then
@@ -349,18 +440,27 @@ return
 end
 chatHiddenByUser = false
 InstallChatHideHooks()
-local eb = ChatFrame1EditBox
-if not (eb and eb:IsVisible()) then
+if not IsChatEditing() then
     UpdateChatDockLayout(true)
 end
 if _G.GeneralDockManager then
     ForceFrameShownImmediate(_G.GeneralDockManager, false)
 end
-local count = NUM_CHAT_WINDOWS or 1
+local selectedDocked = GetSelectedDockedChatFrame()
+local count = NUM_CHAT_WINDOWS or 10
  for i = 1, count do
      local cf = _G["ChatFrame" .. i]
-     if cf and (i == 1 or hiddenFrames[i] == true) then
-         ForceFrameShownImmediate(cf, false)
+     if cf then
+         local isDocked = (cf == ChatFrame1) or cf.isDocked
+         if isDocked then
+             if cf == selectedDocked then
+                 ForceFrameShownImmediate(cf, false)
+             else
+                 if cf.Hide then cf:Hide() end
+             end
+         elseif hiddenFrames[i] == true then
+             ForceFrameShownImmediate(cf, false)
+         end
      end
      local tab = GetChatTab(i)
      if tab and (i == 1 or hiddenTabs[i] == true) then
@@ -495,10 +595,10 @@ local function UpdateChatDockLayoutImpl(force)
 	if not ChatFrame1 then return end
 	if not force then
 		if CapriChatControl and CapriChatControl.state == 1 then return end
-		local eb = ChatFrame1EditBox
-		if eb and eb:IsVisible() then return end
+		if IsChatEditing() then return end
 	end
 	ApplySmallGeometry()
+	SyncDockedFramesToSmall()
 	local bgCount = NUM_CHAT_WINDOWS or 1
 	for i = 1, bgCount do
 		local bg = _G["ChatFrame" .. i .. "Background"]
@@ -510,8 +610,7 @@ UpdateChatDockLayout = UpdateChatDockLayoutImpl
 
 local function ApplyChatOverlayStateImpl()
 	if not ChatFrame1 then return end
-	local eb = ChatFrame1EditBox
-	local editing = (eb and eb:IsVisible()) and true or false
+	local editing = IsChatEditing()
 	local big = (CapriChatControl and CapriChatControl.state == 1) and true or false
 	local so = ChatFrame1.smallOverlay
 	if so then
@@ -736,7 +835,7 @@ if not ChatFrame1 or ChatFrame1.capriOverlaysDone then
      if not ChatEnabled() then
          return
      end
-     local eb = ChatFrame1EditBox
+     local eb = GetVisibleEditBox()
      if eb and eb:IsVisible() then
          eb:SetFocus()
      end
@@ -758,11 +857,7 @@ if not ChatFrame1 or ChatFrame1.capriHandlersInstalled then
              if not ChatEnabled() then
                  return
              end
-             local eb = ChatFrame1EditBox
-             if eb and eb:IsVisible() then
-                 eb:ClearFocus()
-                 eb:Hide()
-             end
+             HideAllVisibleEditBoxes()
          end)
      end
      WorldFrame.capriHooked = true
@@ -789,7 +884,7 @@ if not ChatFrame1 or ChatFrame1.capriHandlersInstalled then
      cf.capriChatClicked = false
      if not wasLink then
          if CapriChatControl and CapriChatControl.state == 1 then
-             local eb = ChatFrame1EditBox
+             local eb = GetVisibleEditBox()
              if eb and eb:IsVisible() then
                  eb:SetFocus()
              end
@@ -967,6 +1062,130 @@ if not ChatFrame1 then
  end
 end
 
+local secondaryChatBackup = {}
+local CHAT_GREAT_SCALE = 1.8
+
+local function ForEachSecondaryChatFrame(fn)
+	local seen = {}
+	if type(_G.CHAT_FRAMES) == "table" then
+		for _, name in ipairs(_G.CHAT_FRAMES) do
+			local cf = _G[name]
+			if cf and cf ~= ChatFrame1 and not seen[cf] then
+				seen[cf] = true
+				fn(cf, name)
+			end
+		end
+	end
+	local count = NUM_CHAT_WINDOWS or 10
+	for i = 2, count do
+		local name = "ChatFrame" .. i
+		local cf = _G[name]
+		if cf and cf ~= ChatFrame1 and not seen[cf] then
+			seen[cf] = true
+			fn(cf, name)
+		end
+	end
+end
+
+local function BackupSecondaryChatFrame(cf)
+	if secondaryChatBackup[cf] then return end
+	local p1, r1, rp1, x1, y1 = cf:GetPoint(1)
+	local p2, r2, rp2, x2, y2 = cf:GetPoint(2)
+	secondaryChatBackup[cf] = {
+		scale = (cf.GetScale and cf:GetScale()) or 1,
+		strata = (cf.GetFrameStrata and cf:GetFrameStrata()) or nil,
+		width = (cf.GetWidth and cf:GetWidth()) or nil,
+		height = (cf.GetHeight and cf:GetHeight()) or nil,
+		p1 = p1 and { p1, r1, rp1, x1, y1 } or nil,
+		p2 = p2 and { p2, r2, rp2, x2, y2 } or nil,
+		anchoredGreat = false,
+	}
+end
+
+local function SyncSecondaryChatFramesForGreat()
+	local targetStrata = (ChatFrame1 and ChatFrame1.GetFrameStrata and ChatFrame1:GetFrameStrata()) or "DIALOG"
+	ForEachSecondaryChatFrame(function(cf, name)
+		BackupSecondaryChatFrame(cf)
+		local bk = secondaryChatBackup[cf]
+		if cf.GetScale and math.abs((cf:GetScale() or 1) - CHAT_GREAT_SCALE) > 0.01 then
+			cf:SetScale(CHAT_GREAT_SCALE)
+		end
+		if cf.SetClampedToScreen then
+			cf:SetClampedToScreen(true)
+		end
+		if cf.GetFrameStrata and cf:GetFrameStrata() ~= targetStrata then
+			cf:SetFrameStrata(targetStrata)
+		end
+		local bg = _G[name .. "Background"]
+		if bg then
+			bg:SetAlpha(0.6)
+		end
+		if cf.isDocked then
+			local p1, _, rp1, x1, y1 = cf:GetPoint(1)
+			local p2, _, rp2, x2, y2 = cf:GetPoint(2)
+			if not (p1 == GREAT_P1.point and rp1 == GREAT_P1.rel and x1 == GREAT_P1.x and y1 == GREAT_P1.y
+				and p2 == GREAT_P2.point and rp2 == GREAT_P2.rel and x2 == GREAT_P2.x and y2 == GREAT_P2.y) then
+				cf:ClearAllPoints()
+				cf:SetPoint("TOPLEFT", UIParent, GREAT_P1.rel, GREAT_P1.x, GREAT_P1.y)
+				cf:SetPoint("BOTTOMRIGHT", UIParent, GREAT_P2.rel, GREAT_P2.x, GREAT_P2.y)
+			end
+			bk.anchoredGreat = true
+		end
+	end)
+end
+
+SyncDockedFramesToSmall = function()
+	if not ChatFrame1 then return end
+	local targetStrata = (ChatFrame1.GetFrameStrata and ChatFrame1:GetFrameStrata()) or "LOW"
+	ForEachSecondaryChatFrame(function(cf, name)
+		if cf.isDocked then
+			if cf.SetScale then cf:SetScale(1) end
+			if cf.SetFrameStrata then cf:SetFrameStrata(targetStrata) end
+			cf:ClearAllPoints()
+			cf:SetAllPoints(ChatFrame1)
+			local bg = _G[name .. "Background"]
+			if bg then bg:SetAlpha(0) end
+		end
+	end)
+end
+
+local function RestoreSecondaryChatScales()
+	for cf, bk in pairs(secondaryChatBackup) do
+		if cf and cf ~= ChatFrame1 then
+			if cf.isDocked then
+				if cf.SetScale then
+					cf:SetScale(1)
+				end
+				local targetStrata = (ChatFrame1 and ChatFrame1.GetFrameStrata and ChatFrame1:GetFrameStrata()) or bk.strata or "LOW"
+				if cf.SetFrameStrata then
+					cf:SetFrameStrata(targetStrata)
+				end
+				if ChatFrame1 then
+					cf:ClearAllPoints()
+					cf:SetAllPoints(ChatFrame1)
+				end
+			else
+				if cf.SetScale then
+					cf:SetScale(bk.scale or 1)
+				end
+				if bk.strata and cf.SetFrameStrata then
+					cf:SetFrameStrata(bk.strata)
+				end
+			end
+			local name = cf.GetName and cf:GetName()
+			if name then
+				local bg = _G[name .. "Background"]
+				if bg then bg:SetAlpha(0) end
+			end
+		end
+		secondaryChatBackup[cf] = nil
+	end
+	SyncDockedFramesToSmall()
+	if type(FCF_DockUpdate) == "function" then
+		pcall(FCF_DockUpdate)
+	end
+end
+
 -- Declarado antes de SetupChatControl para que el OnUpdate de CapriChatControl
 -- (definido más abajo) capture este local y no un global nil.
 local capriHardStop
@@ -1026,19 +1245,27 @@ if not CapriChatControl then
              tab.isLocked = 1
          end
          ReanchorGreat()
+         SyncSecondaryChatFramesForGreat()
          if ChatFrame1.StopMovingOrSizing then ChatFrame1:StopMovingOrSizing() end
      end
 
-     local eb = ChatFrame1EditBox
-     if not eb then
-         return
+     local activeEB = GetVisibleEditBox()
+     local isChatOpen = (activeEB ~= nil)
+     local count = NUM_CHAT_WINDOWS or 10
+     if isChatOpen and activeEB and activeEB ~= ChatFrame1EditBox then
+         StyleActiveEditBox(activeEB)
      end
-     local isChatOpen = eb:IsVisible()
-     local count = NUM_CHAT_WINDOWS or 1
      if isChatOpen and self.state ~= 1 then
          self.state = 1
+         if activeEB and activeEB ~= ChatFrame1EditBox then
+             StyleActiveEditBox(activeEB)
+             if activeEB.SetFocus and (not activeEB.HasFocus or not activeEB:HasFocus()) then
+                 activeEB:SetFocus()
+             end
+         end
          if capriHardStop then capriHardStop:Show() end
          KillGlobalChatDrag()
+         local selectedDocked = GetSelectedDockedChatFrame()
          if not (C and type(C.AlFrente) == "function") then
              ChatFrame1:SetFrameStrata("DIALOG")
          end
@@ -1052,8 +1279,16 @@ if not CapriChatControl then
          if ChatFrame1.bigBlocker then
              ChatFrame1.bigBlocker:Hide()
          end
-         ChatFrame1:SetAlpha(1)
-         ChatFrame1:Show()
+         if selectedDocked == ChatFrame1 then
+             ChatFrame1:SetAlpha(1)
+             ChatFrame1:Show()
+         else
+             ChatFrame1:Hide()
+             if selectedDocked then
+                 selectedDocked:SetAlpha(1)
+                 selectedDocked:Show()
+             end
+         end
          if chatHiddenByUser then
              local hiddenTab = GetChatTab(1)
              if hiddenTab then
@@ -1061,7 +1296,8 @@ if not CapriChatControl then
                  hiddenTab:Show()
              end
          end
-         ChatFrame1:SetScale(1.8)
+         ChatFrame1:SetScale(CHAT_GREAT_SCALE)
+         SyncSecondaryChatFramesForGreat()
          ChatFrame1:ClearAllPoints()
          ChatFrame1:SetPoint("TOPLEFT", UIParent, GREAT_P1.rel, GREAT_P1.x, GREAT_P1.y)
          ChatFrame1:SetPoint("BOTTOMRIGHT", UIParent, GREAT_P2.rel, GREAT_P2.x, GREAT_P2.y)
@@ -1148,6 +1384,7 @@ if not CapriChatControl then
              end
          end
          UpdateChatDockLayout(true)
+         RestoreSecondaryChatScales()
          if chatHiddenByUser then
              HideAllChat()
          else
@@ -1200,6 +1437,7 @@ if ChatFrame1 and ChatFrame1.chatToggleBtn then
  RestoreMovedButtons()
  RestoreEditBox()
  RestoreHiddenChatFrames()
+ RestoreSecondaryChatScales()
  ChatActionButtonsShow()
  RestoreBlizzardChat()
  if ChatFrame1 then
@@ -1226,6 +1464,7 @@ GuardChatFrameMovement()
 if CapriChatControl and CapriChatControl.state == 1 then
 KillGlobalChatDrag()
 ReanchorGreat()
+SyncSecondaryChatFramesForGreat()
 end
 if chatHiddenByUser then
 	EnforceHiddenChat()
@@ -1256,8 +1495,7 @@ local function EnsureDockPosition()
 		return
 	end
 	if CapriChatControl and CapriChatControl.state == 1 then return end
-	local eb = ChatFrame1EditBox
-	if eb and eb:IsVisible() then return end
+	if IsChatEditing() then return end
 	local _, _, _, cx, cy = ChatFrame1:GetPoint(1)
 	local desiredY = DOCK_GAP_BASE + GetChatDockExtraHeight()
 	if cx ~= DOCK_X or cy ~= desiredY then
@@ -1289,8 +1527,7 @@ if CapriChatControl and CapriChatControl.state == 1 then
      KillGlobalChatDrag()
      ReanchorGreat()
  end
- local eb = ChatFrame1EditBox
- local escribiendo = eb and eb:IsVisible()
+ local escribiendo = IsChatEditing()
  if chatHiddenByUser and not escribiendo
      and not (CapriChatControl and CapriChatControl.state == 1) then
      EnforceHiddenChat()

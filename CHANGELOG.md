@@ -4,6 +4,36 @@ Todos los cambios importantes de CaprimedinaUI. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [5.8.3] - 2026-12-26
+
+Mejoras de recolección y base de datos (`CaprimedinaUI_Data` v3), correcciones
+en ventanas de chat secundarias y slots ampliados en mochila y banco.
+
+### Añadido
+
+- **Tiempo estimado de reaparición** (`modulos/recolectar.lua`, `CaprimedinaUI_Data/fusionar_recoleccion.py`): guarda `last`, `rt`, `rn` y `respawnStats` por servidor y recurso. En el mapa del mundo muestra *Recogido hace*, *Vuelve en* (actualizado cada segundo) y *Reaparición* (medido en ese punto, estimado del mismo recurso o base).
+- **Base de datos `CaprimedinaUI_Data` v3** (`nodes.lua`): actualizada con los nodos de Thalassa y tiempos reales de reaparición medidos.
+- **Filtro automático por profesión** (`modulos/recolectar.lua`): al iniciar sesión ajusta automáticamente la visibilidad de menas, plantas y peces según las profesiones del personaje (puedes cambiarlo manualmente desde los botones del mapa).
+
+### Cambiado
+
+- **Slots ampliados en mochila y banco** (`core.lua`, `modulos/bag.lua`, `modulos/banco.lua`): tamaño de botón aumentado de `37×37` a `44×44` px (`buttonSize = 48`) con borde proporcional (`~76×76`) y botones del llavero actualizados a `44×44` px.
+- **Separación de nodos cercanos** (`modulos/recolectar.lua`, `CaprimedinaUI_Data/fusionar_recoleccion.py`): radio de fusión reducido de `16` a `6` yardas y comparación por nombre normalizado (UTF-8 con tildes y `Ñ`) para no mezclar menas o plantas distintas cercanas.
+
+### Corregido
+
+- **Bloqueo de borrado accidental en el mapa** (`modulos/recolectar.lua`): se eliminó la eliminación de marcadores con clic derecho o `Alt+Clic` en el mapa del mundo.
+- **Tooltip del mapa del mundo siempre visible** (`modulos/recolectar.lua`): se reemplazó `WorldMapTooltip` por un tooltip propio hijo de `WorldMapFrame` (`CapriGatherMapTip`) y un escáner por coordenadas del cursor (`CapriGatherMapScanner`), funcionando en pantalla completa y en ventana sin depender de *Mostrar objetivos de misiones*.
+- **Falso registro al usar *Buscar hierbas*** (`modulos/recolectar.lua`): los hechizos de rastreo/oficio (*Buscar hierbas*, *Buscar minerales*, *Buscar peces*, *Fundir*, etc.) ya no marcan nodos al activarse.
+- **Botones de la barra de filtros del mapa**: se sincroniza correctamente el `FrameLevel` de cada botón hijo para que no queden oscurecidos.
+- **Ventanas de chat secundarias y temporales** (`modulos/chat.lua`):
+  - Escala `1.8` y ancho completo (`GREAT_P1` / `GREAT_P2`) al abrir el chat en grande en todas las pestañas (incluyendo *Grupo*, *Registro de combate* y susurros temporales en `_G.CHAT_FRAMES`).
+  - Al volver a modo pequeño, las pestañas acopladas se anclan con `SetAllPoints(ChatFrame1)` para no desplazarse fuera de su sitio.
+  - Al ocultar y volver a mostrar el chat desde una pestaña secundaria, ya no se entremezclan *General* y *Grupo*.
+  - Detección, estilo (`alpha = 1`, `DIALOG`, `scale = 1.5`), foco y cierre automático (`OnEditFocusLost` y `WorldFrame`) para los `EditBox` de pestañas secundarias.
+
+---
+
 ## [5.8.2] - 2026-12-25
 
 Gran actualización de ecosistema táctil: nuevas ventanas personalizadas de

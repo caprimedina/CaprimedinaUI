@@ -558,7 +558,7 @@ OrganizeBankItems = function()
         StripFrameTextures("BankFrame")
     end
 
-    local buttonSize = 41
+    local buttonSize = 48
     local gridPad = 10
     local minBankW = 460
     local gridInnerTargetW = math.max(minBankW - BANK_PAD * 2 - gridPad * 2, bankCols * buttonSize - 4)

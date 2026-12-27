@@ -1122,11 +1122,25 @@ local function AplicarFiltroBusquedaLista(bagsList, query, alreadyNorm, includeB
     end
 end
 
+local BAG_SLOT_PX = 44
+
 local function EnhanceSlot(button, bagID)
     if not button then return end
 
     if button.isEnhanced then
         button.capriBagID = bagID
+        if button.GetWidth and math.abs((button:GetWidth() or 0) - BAG_SLOT_PX) > 0.5 then
+            button:SetWidth(BAG_SLOT_PX)
+            button:SetHeight(BAG_SLOT_PX)
+            local nt = button:GetNormalTexture()
+            if nt then
+                nt:ClearAllPoints()
+                nt:SetPoint("CENTER", button, "CENTER", 0, 0)
+                local ntSz = math.floor(BAG_SLOT_PX * 1.73 + 0.5)
+                nt:SetWidth(ntSz)
+                nt:SetHeight(ntSz)
+            end
+        end
         if button.capriEmptyKey then
             if bagID == KEYRING_ID then
                 button.capriEmptyKey:Show()
@@ -1137,6 +1151,9 @@ local function EnhanceSlot(button, bagID)
         return
     end
 
+    button:SetWidth(BAG_SLOT_PX)
+    button:SetHeight(BAG_SLOT_PX)
+
     local bg = button:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture("Interface\\ChatFrame\\ChatFrameBackground")
     bg:SetVertexColor(0.015, 0.012, 0.008, 0.92)
@@ -1144,7 +1161,14 @@ local function EnhanceSlot(button, bagID)
     bg:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
 
     local nt = button:GetNormalTexture()
-    if nt then nt:SetVertexColor(0.85, 0.72, 0.45, 0.85) end
+    if nt then
+        nt:ClearAllPoints()
+        nt:SetPoint("CENTER", button, "CENTER", 0, 0)
+        local ntSz = math.floor(BAG_SLOT_PX * 1.73 + 0.5)
+        nt:SetWidth(ntSz)
+        nt:SetHeight(ntSz)
+        nt:SetVertexColor(0.85, 0.72, 0.45, 0.85)
+    end
 
     button.capriSearchGlow = C.BordeFino(button, 1.0, 0.84, 0.35, 1)
     for _, t in ipairs(button.capriSearchGlow) do t:Hide() end

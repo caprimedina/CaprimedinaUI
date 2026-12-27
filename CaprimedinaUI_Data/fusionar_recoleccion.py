@@ -25,6 +25,8 @@ import sys
 
 DEFAULT_ZONE_W = 3200.0
 ASPECT_Y = 2.0 / 3.0
+RESPAWN_MIN_SEC = 60
+RESPAWN_MAX_SEC = 7200
 
 DEFAULT_ICONS = {
     "MINING": r"Interface\Icons\INV_Ore_Iron_01",
@@ -347,9 +349,10 @@ class RealmBucket:
     def __init__(self, key, label=None):
         self.key = key
         self.label = label or key
-        self.nodes = {}       # zone_key -> list[dict]
-        self.zone_scale = {}  # zone_key -> {"w": int, "n": int}
-        self.icon_cache = {}  # norm_key -> str
+        self.nodes = {}          # zone_key -> list[dict]
+        self.zone_scale = {}     # zone_key -> {"w": int, "n": int}
+        self.icon_cache = {}     # norm_key -> str
+        self.respawn_stats = {}  # norm_key -> {"min": int, "n": int}
 
     def get_zone_w(self, zone_key):
         sc = self.zone_scale.get(zone_key)
@@ -361,8 +364,43 @@ class RealmBucket:
 
     def get_merge_thresh_sq(self, zone_key):
         w = self.get_zone_w(zone_key)
-        thresh = max(0.004, min(0.025, 16.0 / w))
+        thresh = max(0.0012, min(0.010, 6.0 / w))
         return thresh * thresh
+
+    def merge_respawn_stats(self, rs_table):
+        if not isinstance(rs_table, dict):
+            return
+        for k, st in rs_table.items():
+            if not isinstance(k, str) or not isinstance(st, dict):
+                continue
+            rt = st.get("min")
+            n = st.get("n", 1)
+            if not isinstance(rt, (int, float)) or not (RESPAWN_MIN_SEC <= rt <= RESPAWN_MAX_SEC):
+                continue
+            n = int(n) if isinstance(n, (int, float)) and n >= 1 else 1
+            cur = self.respawn_stats.get(k)
+            if cur is None:
+                self.respawn_stats[k] = {"min": int(round(rt)), "n": n}
+            else:
+                if rt < cur["min"]:
+                    cur["min"] = int(round(rt))
+                if n > cur["n"]:
+                    cur["n"] = n
+
+    def _record_respawn_stat(self, norm_key, rt, rn=1):
+        if not norm_key or not isinstance(rt, (int, float)):
+            return
+        if not (RESPAWN_MIN_SEC <= rt <= RESPAWN_MAX_SEC):
+            return
+        n = int(rn) if isinstance(rn, (int, float)) and rn >= 1 else 1
+        cur = self.respawn_stats.get(norm_key)
+        if cur is None:
+            self.respawn_stats[norm_key] = {"min": int(round(rt)), "n": n}
+        else:
+            if rt < cur["min"]:
+                cur["min"] = int(round(rt))
+            if n > cur["n"]:
+                cur["n"] = n
 
     def merge_zone_scale(self, zs_table):
         if not isinstance(zs_table, dict):
@@ -424,6 +462,10 @@ class RealmBucket:
         )
         raw_c = node.get("c", 1)
         count = int(raw_c) if isinstance(raw_c, (int, float)) and raw_c >= 1 else 1
+        raw_rt = node.get("rt")
+        rt_val = int(round(raw_rt)) if isinstance(raw_rt, (int, float)) and RESPAWN_MIN_SEC <= raw_rt <= RESPAWN_MAX_SEC else None
+        raw_rn = node.get("rn")
+        rn_val = int(raw_rn) if isinstance(raw_rn, (int, float)) and raw_rn >= 1 else None
 
         lista = self.nodes.setdefault(zone_key, [])
         thresh_sq = self.get_merge_thresh_sq(zone_key)
@@ -435,7 +477,15 @@ class RealmBucket:
             dy = (ex["y"] - ry) * ASPECT_Y
             dist_sq = dx * dx + dy * dy
             if dist_sq <= thresh_sq:
-                if tipo != "FISH" or ex["n"] == clean_name or is_pool_name(clean_name) or dist_sq <= (thresh_sq * 0.65):
+                ex_norm = normalize_node_key(tipo, ex["n"])
+                is_gen_ex = (not ex["n"] or ex["n"] == DEFAULT_LABELS[tipo])
+                is_gen_new = (not clean_name or clean_name == DEFAULT_LABELS[tipo])
+                if tipo == "FISH":
+                    same_resource = (ex["n"] == clean_name or is_pool_name(clean_name) or dist_sq <= (thresh_sq * 0.65))
+                else:
+                    same_resource = (is_gen_ex or is_gen_new or ex_norm == norm_key)
+
+                if same_resource:
                     changed = False
                     if count > ex["c"]:
                         ex["c"] = count
@@ -451,16 +501,30 @@ class RealmBucket:
                     elif is_unwanted_icon(tipo, ex["i"]):
                         ex["i"] = clean_icon
                         changed = True
+                    if rt_val is not None:
+                        if ex.get("rt") is None or rt_val < ex["rt"]:
+                            ex["rt"] = rt_val
+                            changed = True
+                        self._record_respawn_stat(normalize_node_key(tipo, ex["n"]) or norm_key, rt_val, rn_val or 1)
+                    if rn_val is not None and rn_val > (ex.get("rn") or 0):
+                        ex["rn"] = rn_val
+                        changed = True
                     return "updated" if changed else "skipped"
 
-        lista.append({
+        entry = {
             "x": rx,
             "y": ry,
             "t": tipo,
             "n": clean_name,
             "i": clean_icon,
             "c": count,
-        })
+        }
+        if rt_val is not None:
+            entry["rt"] = rt_val
+            self._record_respawn_stat(norm_key, rt_val, rn_val or 1)
+        if rn_val is not None:
+            entry["rn"] = rn_val
+        lista.append(entry)
         return "added"
 
     def total_nodes(self):
@@ -489,6 +553,7 @@ class MultiRealmMerger:
         bucket = self.get_bucket(realm_key, label or store.get("label"))
         bucket.merge_zone_scale(store.get("zoneScale"))
         bucket.merge_icon_cache(store.get("iconCache"))
+        bucket.merge_respawn_stats(store.get("respawnStats"))
         added_here = 0
         nodes_tbl = store.get("nodes")
         if isinstance(nodes_tbl, dict):
@@ -573,6 +638,11 @@ def write_nodes_lua(path, merger, version):
         for k in sorted(b.icon_cache.keys()):
             lines.append(f"                [{lua_str(k)}] = {lua_str(b.icon_cache[k])},")
         lines.append("            },")
+        lines.append("            respawnStats = {")
+        for k in sorted(b.respawn_stats.keys()):
+            st = b.respawn_stats[k]
+            lines.append(f"                [{lua_str(k)}] = {{ min = {st['min']}, n = {st['n']} }},")
+        lines.append("            },")
         lines.append("            nodes = {")
         for zk in sorted(b.nodes.keys(), key=zone_sort_key):
             lista = b.nodes[zk]
@@ -581,9 +651,14 @@ def write_nodes_lua(path, merger, version):
             lista_sorted = sorted(lista, key=lambda n: (n["t"], n["x"], n["y"]))
             lines.append(f"                {lua_zone_key(zk)} = {{")
             for n in lista_sorted:
+                extra = ""
+                if n.get("rt") is not None:
+                    extra += f", rt = {n['rt']}"
+                if n.get("rn") is not None:
+                    extra += f", rn = {n['rn']}"
                 lines.append(
                     f"                    {{ x = {n['x']:.4f}, y = {n['y']:.4f}, t = {lua_str(n['t'])}, "
-                    f"n = {lua_str(n['n'])}, i = {lua_str(n['i'])}, c = {n['c']} }},"
+                    f"n = {lua_str(n['n'])}, i = {lua_str(n['i'])}, c = {n['c']}{extra} }},"
                 )
             lines.append("                },")
         lines.append("            },")

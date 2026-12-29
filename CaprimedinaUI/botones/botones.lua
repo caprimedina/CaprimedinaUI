@@ -120,7 +120,7 @@ attackTracker:SetScript("OnUpdate", function(self, elapsed)
         end
     else
         glowCheckTimer = glowCheckTimer + elapsed
-        if glowCheckTimer < 0.033 then return end
+        if glowCheckTimer < 0.10 then return end
         glowCheckTimer = 0
     end
     SyncButtonGlow(CapriBtnAtacar)

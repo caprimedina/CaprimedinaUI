@@ -7,7 +7,7 @@ local CrearBorde9 = C.CrearBorde9
 local ColocarBorde9 = C.ColocarBorde9
 local SetOutlineFont = C.SetOutlineFont
 
-local W, H = 1280, 700
+local W, H = 1280, 784
 local HEADER_H = 64
 local CARD_X = 16
 local CARD_GAP = 12
@@ -23,7 +23,7 @@ local BTN_H = 74
 local ROW_H = 84
 local CARD_START_Y = -46
 local CARD_TOP_H = 302
-local CARD_BOT_H = 218
+local CARD_BOT_H = 302
 local FOOTER_H = 64
 local EDGE_PX = 2
 
@@ -605,6 +605,12 @@ ToggleDB(cardGrandes, "Puente Winlator", "Sincroniza joystick WQSE y Saltar con 
     end
 end)
 
+ToggleDB(cardGrandes, "Mapa Táctil", "Mapster integrado con bordes Caprimedina", "Interface\\Icons\\INV_Misc_Map_01", "enableMapa", COL1_X, CARD_START_Y - (ROW_H * 2), function()
+    if C.MapaAplicar then
+        C.MapaAplicar()
+    end
+end)
+
 local cardPersonalizadas = CrearTarjetaSeccion(RIGHT_CARD_X, Y_TOP, CARD_W, CARD_TOP_H, "Ventanas personalizadas", "INSTANTÁNEO", VERDE)
 
 ToggleDB(cardPersonalizadas, "Recetas y Oficios", "Panel táctil de cocina y profesiones", "Interface\\Icons\\Trade_BlackSmithing", "enableRecetas", COL1_X, CARD_START_Y, function()
@@ -724,6 +730,25 @@ CrearBotonHerramienta(
     end
 )
 
+CrearBotonHerramienta(
+    cardHerramientas,
+    "Ajustes Mapa",
+    "Escala, niebla, módulos y zonas de instancias",
+    "Interface\\Icons\\INV_Misc_Map_01",
+    COL1_X,
+    CARD_START_Y - (ROW_H * 2),
+    function()
+        if C.AbrirAjustesMapa then
+            C.AbrirAjustesMapa()
+            if CaprimedinaUIDB and CaprimedinaUIDB.enableMapa ~= false then
+                ConfigMenu:Hide()
+            end
+        elseif C.Print then
+            C.Print("|cffff0000El módulo Mapa Táctil aún no está cargado.|r")
+        end
+    end
+)
+
 local cardPie = CreateFrame("Frame", nil, ConfigMenu)
 cardPie:SetPoint("BOTTOMLEFT", CARD_X, 16)
 cardPie:SetSize(W - (CARD_X * 2), FOOTER_H)
@@ -763,6 +788,7 @@ function C.DesactivarTodo(recargar)
     db.enableDialogo    = false
     db.enableVendedor   = false
     db.enableGather     = false
+    db.enableMapa       = false
     db.autoAcceptBind   = false
     db.botonesVisible   = false
     db.dpadVisible      = false
@@ -787,6 +813,7 @@ function C.DesactivarTodo(recargar)
     if C.DialogoAplicar then C.DialogoAplicar() end
     if C.VendedorAplicar then C.VendedorAplicar() end
     if C.RecolectarAplicar then C.RecolectarAplicar() end
+    if C.MapaAplicar then C.MapaAplicar() end
     if CapriSmartClickMenu and CapriSmartClickMenu:IsShown() then CapriSmartClickMenu:Hide() end
 
     for _, b in ipairs(toggles) do
@@ -929,7 +956,7 @@ SlashCmdList["CAPRICONFIG"] = ToggleConfigMenu
 
 local CapriMinimapBtn = CreateFrame("Button", "CapriMinimapBtn", Minimap)
 CapriMinimapBtn:SetSize(38, 38)
-CapriMinimapBtn:SetFrameStrata("HIGH")
+CapriMinimapBtn:SetFrameStrata("MEDIUM")
 CapriMinimapBtn:SetFrameLevel(Minimap:GetFrameLevel() + 5)
 CapriMinimapBtn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 CapriMinimapBtn:RegisterForDrag("LeftButton")

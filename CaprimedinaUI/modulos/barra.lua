@@ -1447,7 +1447,7 @@ local capriBonusIcons = nil
 capriIconTicker:SetScript("OnUpdate", function(self, el)
     self.elapsed = self.elapsed + el
 
-    if self.elapsed < 0.25 then
+    if self.elapsed < 0.50 then
         return
     end
 
@@ -3534,11 +3534,11 @@ do
     f:SetScript("OnUpdate", function(self, elapsed)
         if not BarEnabled() then return end
         _agTimer = _agTimer + elapsed
-        if _agTimer < 0.033 then return end
+        if _agTimer < 0.066 then return end
         local dt = _agTimer
         _agTimer = 0
         _agRangeTimer = _agRangeTimer + dt
-        local doRange = (_agRangeTimer >= 0.08)
+        local doRange = (_agRangeTimer >= 0.20)
         if doRange then
             _agRangeTimer = 0
         end

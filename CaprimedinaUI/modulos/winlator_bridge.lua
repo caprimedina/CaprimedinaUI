@@ -17,7 +17,7 @@ _G.CapriUI = C
 local NUM_CELLS = 14
 local CELL_FRAC_X = 1.0 / 200.0
 local CELL_FRAC_Y = 1.0 / 160.0
-local UPDATE_INTERVAL = 0.06
+local UPDATE_INTERVAL = 0.10
 
 local MAGIC0  = { 202 / 255,  80 / 255, 165 / 255 } -- 0xCA, 0x50, 0xA5
 local MAGIC1  = {  82 / 255, 225 / 255,  45 / 255 } -- 0x52, 0xE1, 0x2D
@@ -32,6 +32,7 @@ end
 
 local COVER_FRAMES = {
     -- Ventanas de CaprimedinaUI
+    "CapriMasterConfigMenu",
     "CapriConfigMenu",
     "UnifiedBagFrame",
     "UnifiedBankFrame",
@@ -43,6 +44,9 @@ local COVER_FRAMES = {
     "CapriTutorialFrame",
     "UIEscaladorFrame",
     "CapriSmartClickMenu",
+    "CapriMapConfig",
+    "CapriMapPicker",
+    "CapriMapShell",
     "AndroidTouchKeyboard",
     "CapriDPadMenu",
     "CapriBotonesMenu",
@@ -194,7 +198,127 @@ local function RectsOverlap(l1, r1, b1, t1, l2, r2, b2, t2)
     return l1 < r2 and r1 > l2 and b1 < t2 and t1 > b2
 end
 
-local function IsCoveredByAnyWindow(l, r, b, t, blockers)
+local STRATA_RANK = {
+    BACKGROUND = 1,
+    LOW = 2,
+    MEDIUM = 3,
+    HIGH = 4,
+    DIALOG = 5,
+    FULLSCREEN = 6,
+    FULLSCREEN_DIALOG = 7,
+    TOOLTIP = 8,
+}
+
+-- Frames permanentes del HUD que nunca deben considerarse ventanas que tapan controles
+local IGNORED_FRAMES = {
+    CapriDPad = true,
+    CapriBtnSaltar = true,
+    CapriBtnCorrer = true,
+    CapriBtnCaminar = true,
+    CapriBtnSentar = true,
+    CapriWinlatorBridgeStrip = true,
+    CapriPlayerAnchor = true,
+    CapriTargetAnchor = true,
+    CapriMinimapAnchor = true,
+    CapriTooltipAnchor = true,
+    CapriDragLeft = true,
+    CapriDragBL = true,
+    CapriDragMain = true,
+    CapriDragBR = true,
+    CapriDragRight = true,
+    CapriPetBarContainer = true,
+    CapriBarPager = true,
+    CapriBotones = true,
+    PlayerFrame = true,
+    TargetFrame = true,
+    FocusFrame = true,
+    MinimapCluster = true,
+    Minimap = true,
+    MainMenuBar = true,
+    MainMenuBarArtFrame = true,
+    ChatFrame1 = true,
+    ChatFrame1EditBox = true,
+    BuffFrame = true,
+    ConsolidatedBuffs = true,
+    TemporaryEnchantFrame = true,
+    WatchFrame = true,
+    QuestWatchFrame = true,
+    GameTooltip = true,
+    WorldStateAlwaysUpFrame = true,
+    CastingBarFrame = true,
+    MirrorTimer1 = true,
+}
+
+local COVER_FRAMES_SET = {}
+for i = 1, #COVER_FRAMES do
+    COVER_FRAMES_SET[COVER_FRAMES[i]] = true
+end
+
+-- Cache de ventanas abiertas de CUALQUIER addon (reutiliza tablas y escanea cada 1.5s para ahorrar CPU/RAM en MediaTek/Winlator)
+local dynamicCoverFrames = {}
+local dynamicCoverCount = 0
+local dynamicScanAccum = 1.50
+
+local function IsIgnoredDynamicFrame(f, name)
+    if name then
+        if IGNORED_FRAMES[name] or COVER_FRAMES_SET[name] then return true end
+        if string.find(name, "^CapriBar") or string.find(name, "^CapriBtn")
+            or string.find(name, "^CapriAction") or string.find(name, "^CapriDrag")
+            or string.find(name, "^ActionButton") or string.find(name, "^MultiBar")
+            or string.find(name, "^PetActionButton") or string.find(name, "^ShapeshiftButton")
+            or string.find(name, "^ChatFrame") or string.find(name, "^PartyMemberFrame")
+            or string.find(name, "^RaidPullout") or string.find(name, "^NamePlate") then
+            return true
+        end
+    end
+    return false
+end
+
+local function RefreshDynamicCoverFrames()
+    dynamicCoverCount = 0
+    if type(EnumerateFrames) ~= "function" or not UIParent then
+        return
+    end
+    local uiW = (UIParent.GetWidth and UIParent:GetWidth()) or 1280
+    local uiH = (UIParent.GetHeight and UIParent:GetHeight()) or 720
+    local f = EnumerateFrames()
+    while f do
+        if f ~= UIParent and f.GetParent and f:GetParent() == UIParent
+            and f.IsVisible and f:IsVisible()
+            and f.IsMouseEnabled and f:IsMouseEnabled() then
+            local name = f.GetName and f:GetName()
+            if not IsIgnoredDynamicFrame(f, name) then
+                local strata = (f.GetFrameStrata and f:GetFrameStrata()) or "MEDIUM"
+                local rank = STRATA_RANK[strata] or 0
+                if rank >= 3 then -- MEDIUM o superior (evita fondos y barras)
+                    local alpha = (f.GetAlpha and f:GetAlpha()) or 1
+                    if alpha > 0.15 then
+                        local fl, fr, fb, ft, _, _, fw, fh = GetUIParentRect(f)
+                        if fl and fw >= 90 and fh >= 90
+                            and not (fw >= uiW * 0.98 and fh >= uiH * 0.98) then
+                            dynamicCoverCount = dynamicCoverCount + 1
+                            local entry = dynamicCoverFrames[dynamicCoverCount]
+                            if not entry then
+                                entry = {}
+                                dynamicCoverFrames[dynamicCoverCount] = entry
+                            end
+                            entry.frame = f
+                            entry.name = name or "(addon)"
+                            entry.rank = rank
+                            entry.lvl = (f.GetFrameLevel and f:GetFrameLevel()) or 0
+                        end
+                    end
+                end
+            end
+        end
+        f = EnumerateFrames(f)
+    end
+    for i = dynamicCoverCount + 1, #dynamicCoverFrames do
+        dynamicCoverFrames[i].frame = nil
+    end
+end
+
+local function IsCoveredByAnyWindow(l, r, b, t, blockers, btnFrame)
     local covered = false
     for i = 1, #COVER_FRAMES do
         local name = COVER_FRAMES[i]
@@ -220,6 +344,30 @@ local function IsCoveredByAnyWindow(l, r, b, t, blockers)
             if fl and RectsOverlap(l, r, b, t, fl, fr, fb, ft) then
                 covered = true
                 if blockers then blockers[#blockers + 1] = "ChatFrame1" end
+            end
+        end
+    end
+
+    -- Ventanas detectadas dinamicamente de CUALQUIER otro addon
+    if dynamicCoverCount > 0 then
+        local btnRank = 2
+        local btnLvl = 0
+        if btnFrame then
+            local bs = btnFrame.GetFrameStrata and btnFrame:GetFrameStrata()
+            btnRank = (bs and STRATA_RANK[bs]) or 2
+            btnLvl = (btnFrame.GetFrameLevel and btnFrame:GetFrameLevel()) or 0
+        end
+        for i = 1, dynamicCoverCount do
+            local entry = dynamicCoverFrames[i]
+            local f = entry and entry.frame
+            if f and f.IsVisible and f:IsVisible() then
+                if entry.rank > btnRank or (entry.rank == btnRank and entry.lvl >= btnLvl) then
+                    local fl, fr, fb, ft = GetUIParentRect(f)
+                    if fl and RectsOverlap(l, r, b, t, fl, fr, fb, ft) then
+                        covered = true
+                        if blockers then blockers[#blockers + 1] = entry.name end
+                    end
+                end
             end
         end
     end
@@ -311,7 +459,7 @@ local function UpdateBridge()
         dpadCY = Clamp01(1.0 - (dcy / uiH))
         dpadW  = Clamp01(dw / uiW)
         dpadH  = Clamp01(dh / uiH)
-        dpadActive = (not editMode) and (not typing) and (not IsCoveredByAnyWindow(dl, dr, db, dt, dpadBlockers))
+        dpadActive = (not editMode) and (not typing) and (not IsCoveredByAnyWindow(dl, dr, db, dt, dpadBlockers, dpadFrame))
     end
 
     local jumpShown, jumpActive = false, false
@@ -325,7 +473,7 @@ local function UpdateBridge()
         jumpCY = Clamp01(1.0 - (jcy / uiH))
         jumpW  = Clamp01(jw / uiW)
         jumpH  = Clamp01(jh / uiH)
-        jumpActive = (not editMode) and (not typing) and (not IsCoveredByAnyWindow(jl, jr, jb, jt, jumpBlockers))
+        jumpActive = (not editMode) and (not typing) and (not IsCoveredByAnyWindow(jl, jr, jb, jt, jumpBlockers, jumpFrame))
     end
 
     local function SampleBtn(frame)
@@ -337,7 +485,7 @@ local function UpdateBridge()
             cy = Clamp01(1.0 - (fcy / uiH))
             w  = Clamp01(fw / uiW)
             h  = Clamp01(fh / uiH)
-            active = (not editMode) and (not typing) and (not IsCoveredByAnyWindow(l, r, b, t))
+            active = (not editMode) and (not typing) and (not IsCoveredByAnyWindow(l, r, b, t, nil, frame))
         end
         return shown, active, cx, cy, w, h
     end
@@ -391,7 +539,15 @@ driver:SetScript("OnEvent", function()
     UpdateBridge()
 end)
 driver:SetScript("OnUpdate", function(_, elapsed)
-    elapsedAccum = elapsedAccum + (elapsed or 0)
+    local dt = elapsed or 0
+    dynamicScanAccum = dynamicScanAccum + dt
+    if dynamicScanAccum >= 1.50 then
+        dynamicScanAccum = 0
+        if BridgeEnabled() and not IsEditingLayout() and not IsTyping() then
+            RefreshDynamicCoverFrames()
+        end
+    end
+    elapsedAccum = elapsedAccum + dt
     if elapsedAccum < UPDATE_INTERVAL then return end
     elapsedAccum = 0
     UpdateBridge()
@@ -423,7 +579,7 @@ SlashCmdList["CAPRIBRIDGE"] = function(msg)
             local l, r, b, t = GetUIParentRect(frame)
             if l then
                 shown = true
-                covered = IsCoveredByAnyWindow(l, r, b, t, names)
+                covered = IsCoveredByAnyWindow(l, r, b, t, names, frame)
             end
             return shown, (shown and not editMode and not covered), names
         end

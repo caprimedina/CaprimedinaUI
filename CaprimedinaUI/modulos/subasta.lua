@@ -1020,6 +1020,10 @@ maxNivelEB:SetPoint("BOTTOMRIGHT", -5, 3)
 maxNivelEB:SetJustifyH("CENTER")
 UI.maxNivelEB = maxNivelEB
 
+UI.btnBuscarMochila = Boton(UI.filtroBar, "De mochila", 128, 32, true)
+UI.btnBuscarMochila:SetPoint("TOPRIGHT", -8, -46)
+SetOutlineFont(UI.btnBuscarMochila.text, 11)
+
 UI.maxNivelPH = Texto(maxNivelBox, 11, TEXTO_SUAVE)
 UI.maxNivelPH:SetPoint("CENTER", 0, 0)
 UI.maxNivelPH:SetText("Máx")
@@ -2005,6 +2009,184 @@ function EjecutarBusqueda(pagina)
         ST.soloUsables and 1 or nil,
         minQual
     )
+end
+
+local function BuscarPorNombreItem(nombre)
+    if not nombre or nombre == "" then return end
+    if ST.tab ~= "BROWSE" and CambiarTab then
+        CambiarTab("BROWSE")
+    end
+    UI.nomEB:SetText(nombre)
+    UI.nomEB:ClearFocus()
+    if UI.minNivelEB then UI.minNivelEB:SetText("") end
+    if UI.maxNivelEB then UI.maxNivelEB:SetText("") end
+    ST.catIdx = 0
+    ST.subCatIdx = 0
+    ST.invTypeIdx = 0
+    ST.catNombre = nil
+    ST.subCatNombre = nil
+    ST.invTypeNombre = nil
+    ST.calidadMin = -1
+    ST.soloUsables = false
+    if UI.btnCalidad then UI.btnCalidad:SetText("Calidad: Todas") end
+    if ActualizarControlesCategoria then ActualizarControlesCategoria() end
+    if ActualizarBotones then ActualizarBotones() end
+    EjecutarBusqueda(0)
+end
+
+-- Selector tactil "De mochila" para buscar en Subasta (Android/Winlator)
+UI.browseBagOverlay = CreateFrame("Frame", nil, frame)
+UI.browseBagOverlay:SetSize(560, 420)
+UI.browseBagOverlay:SetPoint("CENTER", frame, "CENTER", 0, -20)
+UI.browseBagOverlay:SetFrameLevel(frame:GetFrameLevel() + 45)
+AplicarMarco(UI.browseBagOverlay, 0.86, 0.70, 0.36, 0.98, 0.03, 0.022, 0.014, 0.98)
+UI.browseBagOverlay:EnableMouse(true)
+UI.browseBagOverlay:Hide()
+ConectarFrente(UI.browseBagOverlay)
+
+local bBagTitle = Texto(UI.browseBagOverlay, 14, ORO_CLARO)
+bBagTitle:SetPoint("TOPLEFT", 16, -14)
+bBagTitle:SetText("Toca un objeto de tu mochila para buscarlo:")
+
+local btnCerrarBuscarBag = Boton(UI.browseBagOverlay, "Cerrar", 86, 30, false)
+btnCerrarBuscarBag:SetPoint("TOPRIGHT", -12, -10)
+SetOutlineFont(btnCerrarBuscarBag.text, 12)
+btnCerrarBuscarBag:SetScript("OnClick", function()
+    UI.browseBagOverlay:Hide()
+end)
+
+local B_BAG_W = 560 - (14 + 6 + SCROLL_W + 10)
+local B_BAG_H = 420 - 60
+
+UI.browseBagScroll = CreateFrame("ScrollFrame", nil, UI.browseBagOverlay)
+UI.browseBagScroll:SetPoint("TOPLEFT", 14, -48)
+UI.browseBagScroll:SetSize(B_BAG_W, B_BAG_H)
+
+UI.browseBagHija = CreateFrame("Frame", nil, UI.browseBagScroll)
+UI.browseBagHija:SetSize(B_BAG_W, 1)
+UI.browseBagScroll:SetScrollChild(UI.browseBagHija)
+
+UI.browseBagScrollCtrl = CrearScrollTactil(UI.browseBagOverlay, UI.browseBagScroll, UI.browseBagHija, 58 * 1.5)
+
+UI.browseBagVacia = Texto(UI.browseBagOverlay, 13, TEXTO_SUAVE)
+UI.browseBagVacia:SetPoint("CENTER", UI.browseBagScroll, "CENTER", 0, 0)
+UI.browseBagVacia:SetText("No tienes objetos en la mochila")
+UI.browseBagVacia:Hide()
+
+UI.browseBagSlots = {}
+local function RefrescarMochilaBuscar()
+    local vistos = {}
+    local idx = 0
+    local cols = 8
+    local step = 62
+    for bag = 0, 4 do
+        local slots = GetContainerNumSlots and GetContainerNumSlots(bag) or 0
+        for slot = 1, slots do
+            local tex, count, _, quality, _, _, link = GetContainerItemInfo(bag, slot)
+            link = link or (GetContainerItemLink and GetContainerItemLink(bag, slot))
+            if tex and link then
+                local nombre = (GetItemInfo and GetItemInfo(link)) or string.match(link, "%[(.-)%]")
+                local key = nombre and string.lower(nombre)
+                if key and not vistos[key] then
+                    vistos[key] = true
+                    idx = idx + 1
+                    local col = (idx - 1) % cols
+                    local row = math.floor((idx - 1) / cols)
+                    local b = UI.browseBagSlots[idx]
+                    if not b then
+                        b = CreateFrame("Button", nil, UI.browseBagHija)
+                        b:SetSize(54, 54)
+                        b:RegisterForClicks("AnyUp")
+                        ConectarFrente(b)
+                        UI.browseBagScrollCtrl:ConectarElemento(b)
+                        b.icono = Icono(b, 54)
+                        b.icono:SetAllPoints()
+                        b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+                        b.hl:SetPoint("TOPLEFT", EDGE_PX, -EDGE_PX)
+                        b.hl:SetPoint("BOTTOMRIGHT", -EDGE_PX, EDGE_PX)
+                        b.hl:SetTexture("Interface\\Buttons\\WHITE8X8")
+                        b.hl:SetVertexColor(1, 0.85, 0.45, 0.22)
+                        b:SetScript("OnClick", function(self)
+                            TraerAlFrente()
+                            if UI.browseBagScrollCtrl:DebeIgnorarClick() then return end
+                            if self._itemNombre then
+                                Sonido("igMainMenuOptionCheckBoxOn")
+                                UI.browseBagOverlay:Hide()
+                                BuscarPorNombreItem(self._itemNombre)
+                            end
+                        end)
+                        b:SetScript("OnEnter", function(self)
+                            if UI.browseBagScrollCtrl.arrastrando then return end
+                            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                            GameTooltip:SetBagItem(self.bag, self.slot)
+                            GameTooltip:Show()
+                        end)
+                        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                        UI.browseBagSlots[idx] = b
+                    end
+                    b:ClearAllPoints()
+                    b:SetPoint("TOPLEFT", col * step, -row * step)
+                    b.bag = bag
+                    b.slot = slot
+                    b._itemNombre = nombre
+                    b.icono.icon:SetTexture(tex)
+                    b.icono:SetCalidad(quality)
+                    b:Show()
+                end
+            end
+        end
+    end
+    for i = idx + 1, #UI.browseBagSlots do
+        UI.browseBagSlots[i]:Hide()
+    end
+    if idx == 0 then
+        UI.browseBagVacia:Show()
+        UI.browseBagHija:SetHeight(1)
+    else
+        UI.browseBagVacia:Hide()
+        local totalRows = math.ceil(idx / cols)
+        UI.browseBagHija:SetHeight(totalRows * step)
+    end
+    if UI.browseBagScrollCtrl.Actualizar then
+        UI.browseBagScrollCtrl:Actualizar(true)
+    end
+end
+
+UI.btnBuscarMochila:SetScript("OnClick", function()
+    TraerAlFrente()
+    Sonido("igMainMenuOptionCheckBoxOn")
+    if UI.browseBagOverlay:IsShown() then
+        UI.browseBagOverlay:Hide()
+    else
+        RefrescarMochilaBuscar()
+        UI.browseBagOverlay:Show()
+    end
+end)
+
+frame:HookScript("OnHide", function()
+    if UI.browseBagOverlay then UI.browseBagOverlay:Hide() end
+end)
+
+-- Windows / PC: Shift + Click sobre un objeto de la mochila busca su nombre en la Subasta
+if type(HandleModifiedItemClick) == "function" then
+    hooksecurefunc("HandleModifiedItemClick", function(link)
+        if not link or not frame:IsShown() then return end
+        if not (IsShiftKeyDown and IsShiftKeyDown()) then return end
+        -- Si el usuario esta escribiendo en el chat, dejar el comportamiento normal de link en chat
+        if type(GetCurrentKeyBoardFocus) == "function" then
+            local foc = GetCurrentKeyBoardFocus()
+            if foc and foc ~= UI.nomEB and foc.GetName then
+                local fn = foc:GetName()
+                if fn and string.find(fn, "ChatFrame", 1, true) then return end
+            end
+        end
+        if ST.tab == "BROWSE" or (UI.nomEB and UI.nomEB:HasFocus()) then
+            local nombre = (GetItemInfo and GetItemInfo(link)) or string.match(link, "%[(.-)%]")
+            if nombre and nombre ~= "" then
+                BuscarPorNombreItem(nombre)
+            end
+        end
+    end)
 end
 
 UI.btnBuscar:SetScript("OnClick", function()

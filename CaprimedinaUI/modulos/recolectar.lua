@@ -231,6 +231,7 @@ local function CapturePlayerCoords()
     local prevZone = (mapVisible and GetCurrentMapZone) and GetCurrentMapZone() or nil
 
     inInternalMapRead = true
+    if C then C._CapriMapInternalRead = true end
     if SetMapToCurrentZone then
         SetMapToCurrentZone()
     end
@@ -239,12 +240,17 @@ local function CapturePlayerCoords()
     local zoneKey = GetMapZoneKeyFromCurrentMap()
 
     if mapVisible then
-        if prevArea and prevArea > 0 and SetMapByID then
+        if prevZone and prevZone > 0 and prevArea and prevArea > 0 and SetMapByID then
             SetMapByID(prevArea)
-        elseif prevCont and SetMapZoom then
-            SetMapZoom(prevCont, prevZone or 0)
+        elseif prevCont ~= nil and SetMapZoom then
+            if prevZone and prevZone > 0 then
+                SetMapZoom(prevCont, prevZone)
+            else
+                SetMapZoom(prevCont)
+            end
         end
     end
+    if C then C._CapriMapInternalRead = false end
     inInternalMapRead = false
 
     if not x or not y or (x == 0 and y == 0) or not zoneKey then
@@ -1364,15 +1370,19 @@ ActualizarMinimapPins = function(forzar)
         if g.showMinimap and overlay then
             local px, py = GetPlayerMapPosition and GetPlayerMapPosition("player")
             local zoneKey = GetMapZoneKeyFromCurrentMap()
-            -- Si el WorldMap está abierto, capturar coordenadas sin mover la vista del usuario
+            -- Mientras el mapa del mundo está abierto, no tocar SetMapToCurrentZone
+            -- en cada tick de OnUpdate (eso hacía saltar y parpadear el mapa al alejar).
             if WorldMapFrame and WorldMapFrame:IsVisible() then
-                zoneKey, px, py = CapturePlayerCoords()
-            elseif (not px or not py or (px == 0 and py == 0)) and SetMapToCurrentZone then
+                return
+            end
+            if (not px or not py or (px == 0 and py == 0)) and SetMapToCurrentZone then
                 local ahora = GetTime()
                 if (ahora - lastResetMapAttempt) >= 1.5 then
                     lastResetMapAttempt = ahora
                     inInternalMapRead = true
+                    if C then C._CapriMapInternalRead = true end
                     SetMapToCurrentZone()
+                    if C then C._CapriMapInternalRead = false end
                     inInternalMapRead = false
                     px, py = GetPlayerMapPosition("player")
                     zoneKey = GetMapZoneKeyFromCurrentMap()
@@ -1550,7 +1560,7 @@ evFrame:SetScript("OnUpdate", function(_, dt)
     end
 
     elapsedAccum = elapsedAccum + (dt or 0)
-    if elapsedAccum >= 0.08 then
+    if elapsedAccum >= 0.15 then
         elapsedAccum = 0
         ActualizarMinimapPins(false)
         if hoveredWorldPin and not (WorldMapFrame and WorldMapFrame:IsVisible()) then
@@ -1559,7 +1569,7 @@ evFrame:SetScript("OnUpdate", function(_, dt)
     end
 
     calAccum = calAccum + (dt or 0)
-    if calAccum >= 0.25 then
+    if calAccum >= 0.50 then
         calAccum = 0
         CalibrarEscalaZona(GetTime())
     end

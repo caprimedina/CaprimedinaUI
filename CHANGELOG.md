@@ -4,6 +4,39 @@ Todos los cambios importantes de CaprimedinaUI. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [5.9.0] - 2026-12-29
+
+Integración completa de **Mapster 1.3.9** rediseñado con la identidad visual de CaprimedinaUI y adaptado para pantallas táctiles, mejoras de rendimiento para Android/MediaTek, autocompletado de correo, búsqueda desde mochila en subasta, nueva barra compacta de Modo Edición y detección dinámica de ventanas en el Puente Winlator.
+
+### Añadido
+
+- **Módulo Mapa Táctil (Mapster 1.3.9 integrado)** (`modulos/mapa.lua`, `modulos/mapa_datos.lua`, `texturas/mapa/`):
+  - Integración nativa sin dependencias externas (`Ace3`, `LibStub`, `LibWindow`, `LibBabble`).
+  - Marco y cabecera con bordes 9-slice, remaches y paleta dorada/oscura propia de CaprimedinaUI.
+  - Botones táctiles amplios en cabecera (**Atrás**, **Mi Zona**, **Zonas**, **Ajustes**, **Mini / Grande**, **X**) y barra inferior con coordenadas grandes (**Jugador / Cursor**), objetivos de misión, bloqueo **Mover / Fijado**, escala **`-` / `+`** y agarre táctil de redimensionado (`42×42px`).
+  - **Ventana independiente de 2 pestañas** (`CapriMapConfig`, accesible desde **Ajustes Mapa** en `/capri`, desde el mapa o con `/mapa`): **Ajustes de Mapa** (escala, opacidad, flecha, iconos de misión, FogClear, color de niebla, coordenadas, iconos de grupo/banda, mapa de batalla, ocultar bordes Mini y apertura desde minimapa) y **Zonas e Instancias** (selector táctil en español con zona exterior de entrada para Clásica, BC, Rasganorte y Campos de Batalla).
+  - **Abrir mapa al tocar el minimapa** (`minimapClickOpen = true`): click/toque izquierdo en cualquier parte del minimapa abre o cierra el mapa del mundo (click derecho o `Shift/Ctrl/Alt + click` conserva el ping).
+  - **Mapas interiores + zona de entrada**: abre el mapa primero para evitar que `OnShow` sobrescriba la zona; si una instancia Clásica/BC no tiene mapa interior en 3.3.5a, muestra automáticamente la zona de entrada.
+- **Autocompletado de destinatarios en Correo** (`modulos/correo.lua`): desplegable táctil en `Para:` usando la API nativa `GetAutoCompleteResults` (alts propios, hermandad, amigos y susurros), además de recientes y grupo/banda; solicita `GuildRoster()` y `ShowFriends()` automáticamente.
+- **Búsqueda desde mochila en Subasta** (`modulos/subasta.lua`): botón táctil **De mochila** en la pestaña *Comprar* (lista sin duplicados que rellena el nombre y busca al instante) y **Shift + Click** arreglado para PC mediante `HandleModifiedItemClick`.
+- **Detección dinámica de ventanas en Puente Winlator** (`modulos/winlator_bridge.lua`): además de `CapriMasterConfigMenu`, `CapriMapShell`, `CapriMapConfig` y `CapriMapPicker`, detecta automáticamente ventanas abiertas de **cualquier otro addon** que tapen el D-Pad o los botones de movimiento y avisa a Winlator 11.3 para ocultarlos temporalmente.
+
+### Cambiado
+
+- **Barra del Modo Edición rediseñada** (`ui.lua`): se reemplazó el panel grande central (`520×210`) que tapaba el objetivo y las barras por una barra compacta superior (`580×58`, `FULLSCREEN_DIALOG`, arrastrable) con indicador de estado, título, subtítulo breve y un único botón **Aceptar**.
+- **Optimización de FPS y RAM para MediaTek / Winlator 11.3**:
+  - Reducción de frecuencia en los `OnUpdate` continuos de `modulos/barra.lua`, `botones/botones.lua`, `modulos/SmartClick.lua`, `modulos/mapa.lua`, `modulos/recolectar.lua` y `modulos/winlator_bridge.lua`.
+  - Caché sin asignaciones de tablas en el escaneo de ventanas de `winlator_bridge.lua` para evitar picos de recolección de basura (GC).
+
+### Corregido
+
+- **Escala y arrastre del mapa del mundo** (`modulos/mapa.lua`): cálculo real del máximo de escala respecto a `UIParent` (`0.992`) y sistema unificado centrado para evitar que el mapa se salga de la pantalla o salte al moverlo.
+- **Parpadeo al alejar el mapa** (`modulos/recolectar.lua`): `ActualizarMinimapPins` ya no invoca `SetMapToCurrentZone()` mientras el mapa del mundo está abierto.
+- **Autocompletado de `Para:` sobrescrito** (`modulos/correo.lua`): conectado directamente dentro del `SetScript("OnTextChanged", ...)` existente.
+- **Botón del minimapa encima de ventanas** (`modulos/menu_config.lua`): estrato de `CapriMinimapBtn` ajustado de `HIGH` a `MEDIUM` para que quede siempre por detrás de la mochila, correo, vendedor y demás ventanas.
+
+---
+
 ## [5.8.3] - 2026-12-26
 
 Mejoras de recolección y base de datos (`CaprimedinaUI_Data` v3), correcciones

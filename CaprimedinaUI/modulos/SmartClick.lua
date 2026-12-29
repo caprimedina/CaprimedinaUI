@@ -495,7 +495,7 @@ SmartClickFrame:SetScript("OnUpdate", function(_, elapsed)
 
     if SmartClickDB.autoCamOn and mouselookOk then
         camTimer = camTimer + elapsed
-        if camTimer >= 0.05 then
+        if camTimer >= 0.10 then
             camTimer = 0
             local speed = hasGetUnitSpeed and GetUnitSpeed("player") or 0
             if speed > 0 then
@@ -519,7 +519,7 @@ SmartClickFrame:SetScript("OnUpdate", function(_, elapsed)
     end
 
     timer = timer + elapsed
-    if timer > 0.1 then
+    if timer >= 0.25 then
         timer = 0
         CheckUIElements()
     end

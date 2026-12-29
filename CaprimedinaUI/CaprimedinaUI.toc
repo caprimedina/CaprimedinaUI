@@ -4,7 +4,7 @@
 ## Notes: Interfaz tactil de Caprimedina para jugar World of Warcraft 3.3.5a en Android con Winlator.
 ## Notes-esES: Interfaz tactil de Caprimedina para jugar World of Warcraft 3.3.5a en Android con Winlator.
 ## Author: Caprimedina
-## Version: 5.8.3
+## Version: 5.9.0
 ## SavedVariables: CaprimedinaUIDB
 ## SavedVariablesPerCharacter: SmartClickDB
 ## X-Category: Interface Enhancements
@@ -61,6 +61,8 @@ modulos\correo.lua
 modulos\subasta.lua
 modulos\SmartClick.lua
 modulos\recolectar.lua
+modulos\mapa_datos.lua
+modulos\mapa.lua
 modulos\teclado.lua
 modulos\chat.lua
 modulos\ventanas.lua

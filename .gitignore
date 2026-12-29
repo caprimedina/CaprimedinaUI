@@ -37,3 +37,4 @@ __pycache__/
 # Proyectos auxiliares (no forman parte del addon)
 winlator-app/
 mejorar winlator/
+mapster/

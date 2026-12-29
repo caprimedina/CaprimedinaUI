@@ -17,13 +17,14 @@ local RIGHT_W      = 374
 local BODY_Y       = 112
 local BODY_H       = 376
 local ROW_H        = 52
-local LIST_W       = LEFT_W - 34
-local LIST_TOP     = 100
-local LIST_H       = BODY_H - LIST_TOP - 8
-local MAX_ATTACH   = 12
 local SCROLL_W     = 22
 local SCROLL_BTN_H = 24
 local EDGE_PX      = 2
+local LIST_W       = LEFT_W - (10 + 6 + SCROLL_W + 8)
+local DET_SCROLL_W = RIGHT_W - (14 + 6 + SCROLL_W + 8)
+local LIST_TOP     = 100
+local LIST_H       = BODY_H - LIST_TOP - 8
+local MAX_ATTACH   = 12
 
 local ICONO_CARTA   = "Interface\\Icons\\INV_Letter_15"
 local ICONO_MONEDA  = "Interface\\Icons\\INV_Misc_Coin_01"
@@ -932,34 +933,13 @@ UI.resumenInboxTxt:SetText("Sin oro ni objetos pendientes por recoger")
 UI.lista = CreateFrame("ScrollFrame", nil, UI.inboxIzq)
 UI.lista:SetPoint("TOPLEFT", 10, -LIST_TOP)
 UI.lista:SetSize(LIST_W, LIST_H)
-UI.lista:EnableMouseWheel(true)
-ConectarFrente(UI.lista)
 
 UI.listaHija = CreateFrame("Frame", nil, UI.lista)
 UI.listaHija:SetSize(LIST_W, 1)
 UI.lista:SetScrollChild(UI.listaHija)
 
-UI.sliderTrack = CreateFrame("Frame", nil, UI.inboxIzq)
-UI.sliderTrack:SetPoint("TOPRIGHT", -10, -LIST_TOP)
-UI.sliderTrack:SetSize(14, LIST_H)
-AplicarMarco(UI.sliderTrack, 0.45, 0.34, 0.18, 0.85, 0.05, 0.04, 0.03, 0.85)
-
-UI.slider = CreateFrame("Slider", nil, UI.inboxIzq)
-UI.slider:SetPoint("TOPLEFT", UI.sliderTrack, "TOPLEFT", EDGE_PX, -16)
-UI.slider:SetPoint("BOTTOMRIGHT", UI.sliderTrack, "BOTTOMRIGHT", -EDGE_PX, 16)
-UI.slider:SetOrientation("VERTICAL")
-UI.slider:SetMinMaxValues(0, 0)
-UI.slider:SetValue(0)
-UI.slider:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-UI.slider:GetThumbTexture():SetSize(10, 36)
-UI.slider:GetThumbTexture():SetVertexColor(0.86, 0.70, 0.36, 0.95)
-UI.slider:SetScript("OnValueChanged", function(_, v) UI.lista:SetVerticalScroll(v) end)
-
-UI.lista:SetScript("OnMouseWheel", function(_, delta)
-    local cur = UI.slider:GetValue() or 0
-    local mn, mx = UI.slider:GetMinMaxValues()
-    UI.slider:SetValue(math.max(mn, math.min(mx, cur - delta * ROW_H)))
-end)
+UI.listaScroll = CrearScrollTactil(UI.inboxIzq, UI.lista, UI.listaHija, ROW_H * 1.5)
+UI.listaScroll:ActualizarLayout(1, LIST_H, true)
 
 UI.listaVacia = Texto(UI.inboxIzq, 14, TEXTO_SUAVE)
 UI.listaVacia:SetPoint("CENTER", UI.lista, "CENTER", 0, 0)
@@ -1006,6 +986,7 @@ local function CrearFilaInbox()
     fila:SetSize(LIST_W, ROW_H - 4)
     fila:RegisterForClicks("AnyUp")
     ConectarFrente(fila)
+    UI.listaScroll:ConectarElemento(fila)
 
     AplicarMarco(fila, 0.38, 0.29, 0.16, 0.85, 0.07, 0.055, 0.04, 0.94)
 
@@ -1051,6 +1032,7 @@ local function CrearFilaInbox()
 
     fila:SetScript("OnClick", function(self, btn)
         TraerAlFrente()
+        if UI.listaScroll:DebeIgnorarClick() then return end
         if not self.mailIndex then return end
 
         if btn == "RightButton" then
@@ -1082,6 +1064,7 @@ local function CrearFilaInbox()
     end)
 
     fila:SetScript("OnEnter", function(self)
+        if UI.listaScroll.arrastrando then return end
         if not self.mailIndex then return end
         local _, _, sender, subject, money, cod, daysLeft, hasItem = GetInboxHeaderInfo(self.mailIndex)
         money = money or 0
@@ -1221,23 +1204,22 @@ UI.detDineroBox:Hide()
 
 UI.detScroll = CreateFrame("ScrollFrame", nil, UI.inboxDer)
 UI.detScroll:SetPoint("TOPLEFT", 14, -112)
-UI.detScroll:SetSize(RIGHT_W - 28, 134)
-UI.detScroll:EnableMouseWheel(true)
+UI.detScroll:SetSize(DET_SCROLL_W, 134)
 local detBodyChild = CreateFrame("Frame", nil, UI.detScroll)
-detBodyChild:SetSize(RIGHT_W - 34, 134)
+detBodyChild:SetSize(DET_SCROLL_W, 134)
 UI.detScroll:SetScrollChild(detBodyChild)
 
 UI.detBody = Texto(detBodyChild, 12, TEXTO)
 UI.detBody:SetPoint("TOPLEFT", 0, 0)
-UI.detBody:SetWidth(RIGHT_W - 36)
+UI.detBody:SetWidth(DET_SCROLL_W - 4)
 UI.detBody:SetJustifyH("LEFT")
 UI.detBody:SetJustifyV("TOP")
 UI.detBody:SetSpacing(3)
-UI.detScroll:SetScript("OnMouseWheel", function(self, delta)
-    local cur = self:GetVerticalScroll() or 0
-    local mx = math.max(0, (UI.detBody:GetStringHeight() or 0) - self:GetHeight() + 8)
-    self:SetVerticalScroll(math.max(0, math.min(mx, cur - delta * 24)))
-end)
+
+UI.detScrollCtrl = CrearScrollTactil(UI.inboxDer, UI.detScroll, detBodyChild, 24)
+UI.detScrollCtrl.slider:Hide()
+UI.detScrollCtrl.btnSubir:Hide()
+UI.detScrollCtrl.btnBajar:Hide()
 
 UI.detAdjTitulo = Texto(UI.inboxDer, 12, ORO, true)
 UI.detAdjTitulo:SetPoint("BOTTOMLEFT", 14, 112)
@@ -1431,7 +1413,243 @@ UI.btnRecientes:SetScript("OnClick", function(self)
 
     UI.recientesCatcher:Show()
     UI.recientesMenu:Show()
+    if UI.autoMenu then UI.autoMenu:Hide() end
 end)
+
+-- Autocompletado de destinatarios (Recientes, Amigos, Hermandad y Grupo/Banda)
+UI.autoMenu = CreateFrame("Frame", nil, UI.sendIzq)
+UI.autoMenu:SetSize(LEFT_W - 178, 34)
+UI.autoMenu:SetPoint("TOPLEFT", paraBox, "BOTTOMLEFT", 0, -2)
+UI.autoMenu:SetFrameLevel(frame:GetFrameLevel() + 32)
+AplicarMarco(UI.autoMenu, 0.86, 0.70, 0.36, 1, 0.03, 0.022, 0.015, 0.98)
+UI.autoMenu:Hide()
+UI.autoFilas = {}
+
+local AUTO_MAX_ROWS = 6
+local AUTO_ROW_H = 30
+local AUTO_COLORS = {
+    Sugerido  = ORO_CLARO,
+    Reciente  = ORO_CLARO,
+    Amigo     = { 0.48, 0.95, 0.52 },
+    Hermandad = { 0.45, 0.85, 1.00 },
+    Grupo     = { 1.00, 0.78, 0.38 },
+}
+
+local function RecolectarSugerenciasCorreo(query)
+    local q = string.lower((string.gsub(query or "", "^%s*(.-)%s*$", "%1")))
+    if q == "" then return {} end
+
+    local miNombre = UnitName and UnitName("player")
+    local miLow = miNombre and string.lower(miNombre) or nil
+    local vistos = {}
+    local prefijos = {}
+    local parciales = {}
+
+    local function Agregar(nombre, fuente)
+        if not nombre or nombre == "" then return end
+        local low = string.lower(nombre)
+        if low == miLow or vistos[low] then return end
+        vistos[low] = true
+        if low == q then return end -- ya esta escrito exacto
+        local pos = string.find(low, q, 1, true)
+        if not pos then return end
+        local entry = { nombre = nombre, fuente = fuente }
+        if pos == 1 then
+            prefijos[#prefijos + 1] = entry
+        else
+            parciales[#parciales + 1] = entry
+        end
+    end
+
+    -- 0. API nativa de Blizzard (incluye alts propios, hermandad, amigos y susurros)
+    if type(GetAutoCompleteResults) == "function" then
+        local inc, exc
+        if type(AUTOCOMPLETE_LIST) == "table" and AUTOCOMPLETE_LIST.MAIL then
+            inc = AUTOCOMPLETE_LIST.MAIL.include
+            exc = AUTOCOMPLETE_LIST.MAIL.exclude
+        elseif type(AUTOCOMPLETE_FLAG_ALL) == "number" then
+            inc = AUTOCOMPLETE_FLAG_ALL
+            exc = 0
+        else
+            inc = 0xFFFFFFFF
+            exc = 0
+        end
+        local ok, results = pcall(function()
+            return { GetAutoCompleteResults(q, inc, exc, AUTO_MAX_ROWS + 2, #q) }
+        end)
+        if ok and type(results) == "table" then
+            for i = 1, #results do
+                local nom = results[i]
+                if type(nom) == "string" and nom ~= "" then
+                    Agregar(nom, "Sugerido")
+                end
+            end
+        end
+    end
+
+    -- 1. Recientes
+    local rec = type(CaprimedinaUIDB) == "table" and CaprimedinaUIDB.correoRecientes
+    if type(rec) == "table" then
+        for i = 1, #rec do
+            Agregar(rec[i], "Reciente")
+        end
+    end
+
+    -- 2. Amigos
+    if type(GetNumFriends) == "function" and type(GetFriendInfo) == "function" then
+        local nf = GetNumFriends() or 0
+        for i = 1, nf do
+            local nom = GetFriendInfo(i)
+            if nom then Agregar(nom, "Amigo") end
+        end
+    end
+
+    -- 3. Hermandad (incluye desconectados en 3.3.5a)
+    if (not IsInGuild or IsInGuild()) and type(GetNumGuildMembers) == "function" and type(GetGuildRosterInfo) == "function" then
+        local ng = GetNumGuildMembers(true) or 0
+        if ng == 0 then ng = GetNumGuildMembers() or 0 end
+        for i = 1, ng do
+            local nom = GetGuildRosterInfo(i)
+            if nom and nom ~= "" then
+                Agregar(nom, "Hermandad")
+            end
+        end
+    end
+
+    -- 4. Grupo / Banda
+    local nr = (type(GetNumRaidMembers) == "function" and GetNumRaidMembers()) or 0
+    if nr > 0 and type(GetRaidRosterInfo) == "function" then
+        for i = 1, nr do
+            local nom = GetRaidRosterInfo(i)
+            if nom then Agregar(nom, "Grupo") end
+        end
+    else
+        local np = (type(GetNumPartyMembers) == "function" and GetNumPartyMembers()) or 0
+        if np > 0 and type(UnitName) == "function" then
+            for i = 1, np do
+                local nom = UnitName("party" .. i)
+                if nom then Agregar(nom, "Grupo") end
+            end
+        end
+    end
+
+    local res = {}
+    for i = 1, #prefijos do
+        res[#res + 1] = prefijos[i]
+        if #res >= AUTO_MAX_ROWS then return res end
+    end
+    for i = 1, #parciales do
+        res[#res + 1] = parciales[i]
+        if #res >= AUTO_MAX_ROWS then return res end
+    end
+    return res
+end
+
+local function OcultarAutoCorreo()
+    if UI.autoMenu then UI.autoMenu:Hide() end
+end
+
+local function ActualizarAutoCorreo(self, isUserInput)
+    if not UI.autoMenu then return end
+    if UI.recientesMenu and UI.recientesMenu:IsShown() then
+        UI.autoMenu:Hide()
+        return
+    end
+    local txt = self and self:GetText() or ""
+    if isUserInput == false and (txt == "" or not self:HasFocus()) then
+        UI.autoMenu:Hide()
+        return
+    end
+    local lista = RecolectarSugerenciasCorreo(txt)
+    if #lista == 0 then
+        UI.autoMenu:Hide()
+        return
+    end
+
+    local menuW = paraBox:GetWidth() or (LEFT_W - 178)
+    UI.autoMenu:SetSize(menuW, #lista * AUTO_ROW_H + 8)
+    UI.autoMenu:SetFrameLevel(frame:GetFrameLevel() + 32)
+
+    for i, it in ipairs(lista) do
+        local b = UI.autoFilas[i]
+        if not b then
+            b = CreateFrame("Button", nil, UI.autoMenu)
+            b:SetHeight(AUTO_ROW_H - 2)
+            b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+            b.hl:SetAllPoints()
+            b.hl:SetTexture("Interface\\Buttons\\WHITE8X8")
+            b.hl:SetVertexColor(1, 0.82, 0.36, 0.18)
+
+            b.txt = Texto(b, 13, ORO_CLARO, true)
+            b.txt:SetPoint("LEFT", 10, 0)
+            b.txt:SetJustifyH("LEFT")
+
+            b.tag = Texto(b, 10, TEXTO_SUAVE, true)
+            b.tag:SetPoint("RIGHT", -10, 0)
+            b.tag:SetJustifyH("RIGHT")
+
+            b.txt:SetPoint("RIGHT", b.tag, "LEFT", -6, 0)
+            UI.autoFilas[i] = b
+        end
+        b:SetWidth(menuW - 8)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * AUTO_ROW_H)
+        b.txt:SetText(it.nombre)
+        b.tag:SetText(it.fuente)
+        local c = AUTO_COLORS[it.fuente] or TEXTO_SUAVE
+        b.tag:SetTextColor(unpack(c))
+        b._nombre = it.nombre
+        -- OnMouseDown se dispara antes que OnEditFocusLost en 3.3.5a (fiable con dedo y raton)
+        b:SetScript("OnMouseDown", function(btn)
+            local elegido = btn._nombre
+            if elegido then
+                Sonido("igMainMenuOptionCheckBoxOn")
+                paraEB:SetText(elegido)
+                paraEB:SetCursorPosition(#elegido)
+                UI.autoMenu:Hide()
+            end
+        end)
+        b:Show()
+    end
+    for i = #lista + 1, #UI.autoFilas do
+        UI.autoFilas[i]:Hide()
+    end
+
+    UI.autoMenu:Show()
+end
+
+local lastRosterRequest = 0
+local function PedirListasAutoCorreo()
+    local ahora = (type(GetTime) == "function" and GetTime()) or 0
+    if lastRosterRequest > 0 and (ahora - lastRosterRequest) < 30 then return end
+    lastRosterRequest = ahora
+    if (not IsInGuild or IsInGuild()) and type(GuildRoster) == "function" then
+        pcall(GuildRoster)
+    end
+    if type(ShowFriends) == "function" then
+        pcall(ShowFriends)
+    end
+end
+
+local autoRosterEv = CreateFrame("Frame")
+autoRosterEv:RegisterEvent("GUILD_ROSTER_UPDATE")
+autoRosterEv:RegisterEvent("FRIENDLIST_UPDATE")
+autoRosterEv:SetScript("OnEvent", function()
+    if UI.sendIzq and UI.sendIzq:IsShown() and paraEB and paraEB:HasFocus() then
+        ActualizarAutoCorreo(paraEB, true)
+    end
+end)
+
+if paraEB.HookScript then
+    paraEB:HookScript("OnEditFocusGained", function(self)
+        PedirListasAutoCorreo()
+        ActualizarAutoCorreo(self, true)
+    end)
+    paraEB:HookScript("OnEditFocusLost", OcultarAutoCorreo)
+    paraEB:HookScript("OnHide", OcultarAutoCorreo)
+end
+UI.sendIzq:HookScript("OnShow", PedirListasAutoCorreo)
+UI.sendIzq:HookScript("OnHide", OcultarAutoCorreo)
 
 local lblAsunto = Texto(UI.sendIzq, 13, ORO)
 lblAsunto:SetPoint("TOPLEFT", 14, -50)
@@ -1480,7 +1698,13 @@ UI.sendCuerpoEB = cuerpoEB
 
 paraEB:SetScript("OnTabPressed", function() asuntoEB:SetFocus() end)
 asuntoEB:SetScript("OnTabPressed", function() cuerpoEB:SetFocus() end)
-paraEB:SetScript("OnTextChanged", function() ActualizarEnviar(); ActualizarBotones() end)
+paraEB:SetScript("OnTextChanged", function(self, isUserInput)
+    ActualizarEnviar()
+    ActualizarBotones()
+    if ActualizarAutoCorreo then
+        ActualizarAutoCorreo(self, isUserInput)
+    end
+end)
 asuntoEB:SetScript("OnTextChanged", function() ActualizarBotones() end)
 
 local lblAdjSend = Texto(UI.sendIzq, 12, ORO)
@@ -2088,17 +2312,8 @@ function ConstruirInbox()
         UI.listaVacia:Hide()
     end
 
-    UI.listaHija:SetHeight(math.max(1, y))
-    local maxScroll = math.max(0, y - LIST_H)
-    UI.slider:SetMinMaxValues(0, maxScroll)
-    if maxScroll > 0 then UI.slider:Show() else UI.slider:Hide() end
-    if ST.resetScroll then
-        UI.slider:SetValue(0)
-        UI.lista:SetVerticalScroll(0)
-        ST.resetScroll = false
-    elseif (UI.slider:GetValue() or 0) > maxScroll then
-        UI.slider:SetValue(maxScroll)
-    end
+    UI.listaScroll:ActualizarLayout(math.max(1, y), LIST_H, ST.resetScroll)
+    ST.resetScroll = false
 end
 
 function ActualizarDetalle()
@@ -2112,6 +2327,10 @@ function ActualizarDetalle()
         UI.detLinea:Hide()
         UI.detDineroBox:Hide()
         UI.detScroll:Hide()
+        UI.detScrollCtrl:Resetear()
+        UI.detScrollCtrl.slider:Hide()
+        UI.detScrollCtrl.btnSubir:Hide()
+        UI.detScrollCtrl.btnBajar:Hide()
         UI.detAdjTitulo:Hide()
         for i = 1, MAX_ATTACH do UI.inboxAdjSlots[i]:Hide() end
         return
@@ -2230,7 +2449,6 @@ function ActualizarDetalle()
         partesCuerpo[1] = "(Este mensaje no contiene texto adicional)"
     end
     UI.detBody:SetText(table.concat(partesCuerpo, "\n\n"))
-    UI.detScroll:SetVerticalScroll(0)
 
     local maxSlotActivo = 0
     for i = 1, MAX_ATTACH do
@@ -2263,7 +2481,7 @@ function ActualizarDetalle()
                 UI.inboxAdjSlots[i]:SetPoint("BOTTOMLEFT", 14 + col * 58, 14)
             end
             UI.detScroll:SetPoint("TOPLEFT", 14, -112)
-            UI.detScroll:SetSize(RIGHT_W - 28, 180)
+            UI.detScroll:SetSize(DET_SCROLL_W, 180)
         else
             UI.detAdjTitulo:ClearAllPoints()
             UI.detAdjTitulo:SetPoint("BOTTOMLEFT", 14, 112)
@@ -2274,13 +2492,15 @@ function ActualizarDetalle()
                 UI.inboxAdjSlots[i]:SetPoint("BOTTOMLEFT", 14 + col * 58, 60 - row * 48)
             end
             UI.detScroll:SetPoint("TOPLEFT", 14, -112)
-            UI.detScroll:SetSize(RIGHT_W - 28, 134)
+            UI.detScroll:SetSize(DET_SCROLL_W, 134)
         end
     else
         UI.detAdjTitulo:Hide()
         UI.detScroll:SetPoint("TOPLEFT", 14, -112)
-        UI.detScroll:SetSize(RIGHT_W - 28, 248)
+        UI.detScroll:SetSize(DET_SCROLL_W, 248)
     end
+
+    UI.detScrollCtrl:ActualizarLayout(math.max(1, (UI.detBody:GetStringHeight() or 0) + 8), UI.detScroll:GetHeight(), true)
 end
 
 function ActualizarEnviar()

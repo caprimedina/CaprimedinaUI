@@ -108,6 +108,7 @@ local DEFAULTS = {
     enableDialogo    = true,
     enableVendedor   = true,
     enableGather         = true,
+    enableMapa           = true,
     enableWinlatorBridge = true,
 }
 

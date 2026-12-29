@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/caprimedina/CaprimedinaUI/releases"><img src="https://img.shields.io/badge/versión-5.8.2-E8BF62?style=for-the-badge" alt="Versión 5.8.2" /></a>
+  <a href="https://github.com/caprimedina/CaprimedinaUI/releases"><img src="https://img.shields.io/badge/versión-5.9.0-E8BF62?style=for-the-badge" alt="Versión 5.9.0" /></a>
   <img src="https://img.shields.io/badge/WoW-3.3.5a%20(30300)-1E160B?style=for-the-badge&labelColor=C79E47" alt="WoW 3.3.5a" />
   <img src="https://img.shields.io/badge/Plataforma-Android%20%2F%20Winlator%2011.3-2A1F0F?style=for-the-badge&labelColor=C79E47" alt="Winlator 11.3" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/Licencia-MIT-3B2F1D?style=for-the-badge" alt="Licencia MIT" /></a>
@@ -16,20 +16,22 @@
 
 ---
 
-## ✨ Novedades principales (v5.8.2)
+## ✨ Novedades principales (v5.9.0)
 
 | Área | Qué incluye |
 | --- | --- |
-| **Interfaz UI & Barras** | Botones de acción táctiles en disposición **curva o recta**, selector desplegable de **6 barras**, aviso rojo por rango y cooldowns claros. |
-| **Movimiento & Puente Winlator** | Joystick virtual D-Pad + botones compactos de **Andar / Auto-correr / Sentarse** (disposición en **L** u **horizontal**, escala independiente) y **Puente RGB v2** (`14` celdas) que sincroniza joystick, salto y movimiento con Winlator 11.3. |
-| **Mochila y Banco Unificados** | Buscador, botón *Organizar*, pestañas de *Profesiones*, *Bolsas*, *Vestuario*, *Llavero* y *Desencantar*, panel de ajustes ampliado para dedos (`1.25x`) y sin oro duplicado. |
+| **Mapa Táctil (Mapster integrado)** | Mapster 1.3.9 nativo sin dependencias externas con bordes CaprimedinaUI, FogClear, coordenadas, iconos de grupo/banda, apertura al tocar el minimapa, ventana independiente de **Ajustes de Mapa** y **Zonas e Instancias** (`/mapa`). |
+| **Interfaz UI & Barras** | Botones de acción táctiles en disposición **curva o recta**, selector desplegable de **6 barras**, aviso rojo por rango, cooldowns claros y nueva barra compacta superior de **Modo Edición**. |
+| **Movimiento & Puente Winlator** | Joystick virtual D-Pad + botones compactos de **Andar / Auto-correr / Sentarse** y **Puente RGB v2** (`14` celdas) con detección automática de ventanas de **cualquier addon** que tapen controles en Winlator 11.3. |
+| **Rendimiento Android / MediaTek** | Optimización de `OnUpdate` en barras, botones, SmartClick, mapa, recolección y caché sin basura de memoria en el puente RGB. |
+| **Mochila y Banco Unificados** | Buscador, botón *Organizar*, slots ampliados (`44×44` px), pestañas de *Profesiones*, *Bolsas*, *Vestuario*, *Llavero* y *Desencantar*. |
 | **Ventana de Recetas y Oficios** | Diseño táctil para todas las profesiones (Cocina con hoguera y cola de fabricación animada, Encantamiento integrado con Vestuario, Alquimia, Herrería, Sastrería, Joyería, etc.). |
 | **Comerciante Táctil** | Pestañas *Comprar / Recomprar / Vender*, buscador, filtro de *Usables*, cálculo de totales y botón *Vender basura* en un toque. |
-| **Casa de Subastas** | Pestañas *Comprar / Mis pujas / Mis ventas / Vender* con comparador de precios por unidad, filtro de categorías y publicación rápida. |
-| **Correo & Diálogos** | Buzón rápido para enviar/recoger objetos y oro, y diálogos de misiones con lectura grande y entrega rápida. |
-| **Mapa de Recolección** | Marcadores de **menas, plantas y peces** en el mapa del mundo y minimapa con el paquete de datos `CaprimedinaUI_Data`. |
+| **Casa de Subastas** | Pestañas *Comprar / Mis pujas / Mis ventas / Vender*, botón **De mochila** y **Shift + Click** en PC para buscar al instante cualquier objeto de tu mochila. |
+| **Correo & Diálogos** | Buzón rápido con **autocompletado nativo de destinatarios** (alts, hermandad, amigos, grupo y recientes) y diálogos de misiones con lectura grande y entrega rápida. |
+| **Mapa de Recolección** | Marcadores de **menas, plantas y peces** en el mapa del mundo y minimapa con tiempos de reaparición y `CaprimedinaUI_Data` v3. |
 | **Teclado Virtual** | Teclado táctil integrado en español con botones de canal (*Decir, Grupo, Hermandad, Banda, CdB, Gritar, Susurrar*) y botón *Limpiar*. |
-| **Panel `/capri` & Tutorial** | Asistente de bienvenida paso a paso (10 pasos), activación/desactivación por módulos (instantáneos o con recarga) y **Modo Edición** para mover y escalar cada elemento. |
+| **Panel `/capri` & Tutorial** | Asistente de bienvenida paso a paso (10 pasos), activación/desactivación por módulos (instantáneos o con recarga) y **Modo Edición** limpio. |
 
 ---
 
@@ -67,7 +69,7 @@
 
 ## 📦 Instalación
 
-1. Ve a la sección de [**Releases**](https://github.com/caprimedina/CaprimedinaUI/releases) y descarga `CaprimedinaUI-v5.8.2.zip` (o clona este repositorio).
+1. Ve a la sección de [**Releases**](https://github.com/caprimedina/CaprimedinaUI/releases) y descarga `CaprimedinaUI-v5.9.0.zip` (o clona este repositorio).
 2. Copia la carpeta **`CaprimedinaUI`** dentro de:
    ```text
    World of Warcraft\Interface\AddOns\CaprimedinaUI
